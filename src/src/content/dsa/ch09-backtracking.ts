@@ -1,0 +1,1751 @@
+import type { Chapter, Lesson } from '../types';
+
+/** Python + C++ code shown as two adjacent fenced blocks (rendered as tabs). */
+const pc = (py: string[], cpp: string[]): string =>
+  '```python\n' + py.join('\n') + '\n```\n```cpp\n' + cpp.join('\n') + '\n```';
+
+/* ───────────────────────── Lesson 1: Recursion basics ───────────────────────── */
+const recursionBasics: Lesson = {
+  id: 'ds-recursion-basics',
+  title: 'Recursion: Functions That Call Themselves',
+  minutes: 15,
+  level: 'Beginner',
+  summary: 'A recursive function solves a big problem by handing a smaller copy of the same problem to itself, until the problem is so small the answer is obvious.',
+  bigIdea: 'Recursion is like Russian nesting dolls: to reach the smallest doll you open one doll, then do exactly the same thing to the doll inside, until there is nothing left to open.',
+  learn: [
+    'The two parts of every recursive function: base case and recursive case',
+    'How the call stack remembers where each call left off',
+    'How to “trust the function” instead of tracing every call',
+    'Why naive Fibonacci explodes and how memoisation fixes it',
+    'Recursion vs loops, and recursion-depth limits in Python and C++',
+  ],
+  visual: { type: 'custom', widget: 'RecursionTree' },
+  steps: [
+    {
+      label: 'Problem',
+      tag: 'problem',
+      title: 'A function that calls itself',
+      body:
+        'Fibonacci numbers go 0, 1, 1, 2, 3, 5, 8… and each one is the sum of the two before it. So fib(3) = fib(2) + fib(1). Notice that to compute fib we need fib again, just for smaller numbers. A function that calls **itself** like this is called **recursive**. The tree shows every call fib(3) makes.',
+      analogy: 'It’s like asking “how many dolls are inside this nesting doll?” The answer is: one, plus however many are inside the next doll.',
+      deeper:
+        'Recursion = defining a solution in terms of solutions to **smaller instances of the same problem**. It is the backbone of tree and graph traversal (DFS), divide and conquer (merge sort), backtracking and dynamic programming.\n\n' +
+        pc(
+          [
+            'def fib(n: int) -> int:',
+            '    if n < 2:                      # base case: fib(0) = 0, fib(1) = 1',
+            '        return n',
+            '    return fib(n - 1) + fib(n - 2) # recursive case',
+          ],
+          [
+            'int fib(int n) {',
+            '    if (n < 2) return n;                // base case',
+            '    return fib(n - 1) + fib(n - 2);     // recursive case',
+            '}',
+          ],
+        ),
+      scene: { problem: 'fib', n: 3 },
+    },
+    {
+      label: 'Two parts',
+      tag: 'concept',
+      title: 'Base case + recursive case',
+      body:
+        'Every recursive function needs two parts. The **base case** is an input so small you just know the answer, so you return it straight away. The **recursive case** turns the problem into a smaller one and calls the function again. Without a base case, the calls never stop. Here the leaves of the tree, fib(1) and fib(0), are the base cases.',
+      analogy: 'Opening nesting dolls: “if the doll is solid, stop” is the base case. “Otherwise open it and repeat with the doll inside” is the recursive case.',
+      deeper:
+        'A correct recursion needs: (1) a **base case** that returns without recursing, and (2) a **recursive case** that moves strictly **toward** the base case (n − 1, a shorter list, a smaller subtree). If either is missing, you get infinite recursion and a stack overflow.\n\n' +
+        pc(
+          [
+            'def factorial(n: int) -> int:',
+            '    if n <= 1:                    # base case: stop here',
+            '        return 1',
+            '    return n * factorial(n - 1)   # smaller problem: n - 1',
+            '',
+            'def list_sum(nums: list[int]) -> int:',
+            '    if not nums:                  # base case: an empty list sums to 0',
+            '        return 0',
+            '    return nums[0] + list_sum(nums[1:])   # first + sum of the rest',
+          ],
+          [
+            'long long factorial(int n) {',
+            '    if (n <= 1) return 1;                 // base case',
+            '    return n * factorial(n - 1);          // smaller problem',
+            '}',
+            '',
+            'int listSum(const vector<int>& nums, int i = 0) {',
+            '    if (i == (int)nums.size()) return 0;  // base case: nothing left',
+            '    return nums[i] + listSum(nums, i + 1);',
+            '}',
+          ],
+        ) +
+        '\n\n`nums[1:]` copies the list on every call (O(n²) total). Passing an index, as in the C++ version, avoids that.',
+      callout: { kind: 'key', text: 'Write the base case first. Then make sure every recursive call gets a strictly smaller input.' },
+      scene: { problem: 'fib', n: 4 },
+    },
+    {
+      label: 'Call stack',
+      tag: 'concept',
+      title: 'The call stack remembers where you were',
+      body:
+        'When a function calls itself, the computer must remember where it stopped so it can come back later. It keeps a **call stack**, a pile of notes, one per unfinished call. A new call puts a note on top. When a call finishes, its note comes off and the answer goes back to the caller below. The current path in the tree is exactly that pile.',
+      analogy: 'It’s like a stack of plates: each new call puts a plate on top, and you can only take plates off the top, newest first.',
+      deeper:
+        'Each call gets a **stack frame** holding its parameters, local variables and return address. Frames are pushed on call and popped on return: last in, first out (LIFO).\n\nFor `fib(5)` the deepest chain is fib(5) → fib(4) → fib(3) → fib(2) → fib(1), so at most **5 frames** are alive at once even though many more calls happen in total. **Space complexity of recursion = maximum depth × frame size**, here O(n).\n\nThe tree shows *all* calls over time; the stack is only the path from the root to the call running right now.',
+      scene: { problem: 'fib', n: 5 },
+    },
+    {
+      label: 'Trust it',
+      tag: 'technique',
+      title: 'Trust the function (the leap of faith)',
+      body:
+        'Tracing every call in your head quickly gets confusing. Instead, **trust** the function: assume it already works for smaller inputs. Then just ask, “if I had the answer for the smaller problem, how would I build the answer for mine?” For powers: if I know 2⁵, then 2¹⁰ is simply 2⁵ × 2⁵.',
+      analogy: 'A manager doesn’t do every job herself. She hands a smaller task to a helper, trusts it comes back done, and adds her own final touch.',
+      deeper:
+        'This is induction: if the base case is right and each case is right *assuming* smaller cases are right, the whole function is right.\n\n' +
+        pc(
+          [
+            'def my_pow(x: float, n: int) -> float:     # LC 50',
+            '    if n < 0:',
+            '        return 1 / my_pow(x, -n)',
+            '    if n == 0:',
+            '        return 1.0                        # base case',
+            '    half = my_pow(x, n // 2)              # trust: x^(n//2) is correct',
+            '    return half * half if n % 2 == 0 else half * half * x',
+          ],
+          [
+            'double myPow(double x, long long n) {     // long long: -INT_MIN overflows int',
+            '    if (n < 0) return 1 / myPow(x, -n);',
+            '    if (n == 0) return 1.0;               // base case',
+            '    double half = myPow(x, n / 2);        // trust the smaller call',
+            '    return n % 2 == 0 ? half * half : half * half * x;',
+            '}',
+          ],
+        ) +
+        '\n\nOne recursive call on n/2 → depth log n → **O(log n)** time and stack space.',
+      callout: { kind: 'tip', text: 'Ask three questions: What is the smallest input? How do I shrink the problem? How do I combine the smaller answer into mine?' },
+      scene: { problem: 'fib', n: 4, memo: false },
+    },
+    {
+      label: 'Blow-up',
+      tag: 'tradeoff',
+      title: 'Why naive Fibonacci explodes',
+      body:
+        'Look at the tree for fib(5). It makes **15 calls**, and many are repeats: fib(3) is computed twice and fib(2) three times. Each call makes two more, so the tree roughly doubles with every extra level. fib(40) makes hundreds of millions of calls. The function is correct, but it keeps redoing work it has already done.',
+      analogy: 'Imagine a teacher who forgets every answer the moment she says it, so she has to work out 3 + 5 from scratch each time a student asks.',
+      deeper:
+        'Calls(n) = 1 + Calls(n−1) + Calls(n−2), which gives Calls(n) = 2·fib(n+1) − 1: 15 calls for n = 5, 25 for n = 6, about 3.3 × 10⁸ for n = 40.\n\nTime is **O(φⁿ) ≈ O(1.618ⁿ)**, usually written loosely as O(2ⁿ). Space is O(n) (just the depth).\n\nThe red flag is **overlapping subproblems**: the same input is solved again and again. Whenever you see that in a recursion tree, caching (memoisation) or dynamic programming will help.',
+      scene: { problem: 'fib', n: 5, memo: false },
+    },
+    {
+      label: 'Memo',
+      tag: 'technique',
+      title: 'Memoisation: remember answers',
+      body:
+        '**Memoisation** means writing each answer down the first time you compute it. Next time the same question comes up, you read the note instead of working it out again. With memo turned on, the repeated subtrees disappear and become quick **cache hits**. fib(n) now takes about n steps instead of about 2ⁿ.',
+      analogy: 'The teacher finally keeps a notebook. Asked “what is fib(3)?” again, she just reads the answer off the page.',
+      deeper:
+        'Top-down DP: cache results by argument. Each distinct n is computed once → **O(n)** time, O(n) space for the cache plus O(n) stack.\n\n' +
+        pc(
+          [
+            'from functools import lru_cache',
+            '',
+            '@lru_cache(maxsize=None)              # or functools.cache (3.9+)',
+            'def fib_memo(n: int) -> int:',
+            '    if n < 2:',
+            '        return n',
+            '    return fib_memo(n - 1) + fib_memo(n - 2)',
+          ],
+          [
+            'long long fibMemo(int n, vector<long long>& memo) {   // memo sized n+1, filled with -1',
+            '    if (n < 2) return n;',
+            '    if (memo[n] != -1) return memo[n];               // cache hit',
+            '    return memo[n] = fibMemo(n - 1, memo) + fibMemo(n - 2, memo);',
+            '}',
+            '// usage: vector<long long> memo(n + 1, -1); fibMemo(n, memo);',
+          ],
+        ),
+      callout: { kind: 'key', text: 'Memoisation works only when the function is pure: the same inputs always give the same output, with no side effects.' },
+      scene: { problem: 'fib', n: 5, memo: true },
+    },
+    {
+      label: 'vs loops',
+      tag: 'tradeoff',
+      title: 'Recursion vs iteration',
+      body:
+        'Anything recursive can also be written with a loop, sometimes plus your own stack. Loops use less memory and can’t overflow the call stack. Recursion is often shorter and clearer for problems shaped like trees: tree walks, divide and conquer, backtracking. For simple chains like Fibonacci, a loop is best: just two variables, no stack at all.',
+      analogy: 'You can climb stairs by saying “climb one step, then climb the rest” over and over, or simply count steps with a loop. Same stairs, different way of thinking.',
+      deeper:
+        pc(
+          [
+            'def fib_iter(n: int) -> int:     # bottom-up: O(n) time, O(1) space',
+            '    a, b = 0, 1',
+            '    for _ in range(n):',
+            '        a, b = b, a + b',
+            '    return a',
+          ],
+          [
+            'long long fibIter(int n) {      // O(n) time, O(1) space',
+            '    long long a = 0, b = 1;',
+            '    for (int i = 0; i < n; i++) { long long t = a + b; a = b; b = t; }',
+            '    return a;',
+            '}',
+          ],
+        ) +
+        '\n\n**Prefer recursion** for naturally recursive structures (trees, nested data, backtracking) where the depth is small (≈ log n or ≤ a few thousand).\n\n**Prefer iteration** for long linear chains (linked lists of 10⁵ nodes, large n), when stack depth could exceed the limit, or in hot loops where call overhead matters. **Tail recursion** (the recursive call is the very last action) is not optimised by Python, and C++ compilers only optimise it sometimes.',
+      scene: { problem: 'fib', n: 6, memo: true },
+    },
+    {
+      label: 'Depth limit',
+      tag: 'tradeoff',
+      title: 'Recursion-depth limits',
+      body:
+        'The call stack has a limited size. Python stops at about **1,000** nested calls and raises a `RecursionError`. C++ has no fixed count, but when its stack memory runs out the program crashes. So recursing once per element of a 100,000-item list is risky. You can raise Python’s limit, or switch to a loop.',
+      analogy: 'It’s like stacking plates on a shelf with a ceiling. Stack too many and they hit the top and come crashing down.',
+      deeper:
+        pc(
+          [
+            'import sys',
+            'sys.setrecursionlimit(10_000)     # default is 1000 frames',
+            '# Raising it too far can crash CPython itself (a real C stack overflow).',
+            '# For very deep work, run the recursion in a thread with a bigger stack:',
+            '#   threading.stack_size(256 * 1024 * 1024)',
+          ],
+          [
+            '// C++ has no recursion counter: each thread has a fixed stack',
+            '// (about 1 MB on Windows, 8 MB on Linux). Going too deep means a',
+            '// stack overflow, usually a segmentation fault, with no exception.',
+            '// Depth ~10^4 is usually fine; ~10^6 frames is not. Go iterative,',
+            '// or keep your own std::stack / std::vector on the heap.',
+          ],
+        ) +
+        '\n\nOn LeetCode, Python recursion on a 10⁵-node degenerate tree or linked list can hit the limit. Convert DFS to an explicit stack, or call `sys.setrecursionlimit` at the top of the file.',
+      callout: { kind: 'warn', text: 'If recursion depth can grow with n (one call per list node), think about the limit before you code it.' },
+      scene: { problem: 'fib', n: 6, memo: false },
+    },
+    {
+      label: 'Template',
+      tag: 'example',
+      title: 'A recipe for any recursive function',
+      body:
+        'Use the same four-part recipe every time. One: handle the smallest input directly. Two: make the problem smaller. Three: call yourself on the smaller problem and trust the answer. Four: combine that answer into yours. Problems about trees, nested lists, “all combinations” and divide and conquer usually fit this recipe.',
+      analogy: 'Like a cooking recipe card: the steps are always the same, only the ingredients change from dish to dish.',
+      deeper:
+        pc(
+          [
+            'def solve(problem):',
+            '    if is_base_case(problem):          # 1. smallest input: answer directly',
+            '        return base_answer(problem)',
+            '    smaller = shrink(problem)          # 2. make the problem smaller',
+            '    sub = solve(smaller)               # 3. trust the recursive call',
+            '    return combine(problem, sub)       # 4. build this answer from it',
+          ],
+          [
+            'Result solve(const Problem& p) {',
+            '    if (isBaseCase(p)) return baseAnswer(p);   // 1. smallest input',
+            '    Problem smaller = shrink(p);               // 2. make it smaller',
+            '    Result sub = solve(smaller);               // 3. trust the call',
+            '    return combine(p, sub);                    // 4. build the answer',
+            '}',
+          ],
+        ) +
+        '\n\n**Clues that recursion fits:** the input is a tree, a nested structure, or can be split into halves; the problem asks for “all” subsets / permutations / paths; the answer for n is defined through answers for smaller n.\n\n**Complexity rule of thumb:** time ≈ (number of calls) × (work per call); space ≈ maximum depth.',
+      scene: { problem: 'fib', n: 4, memo: true },
+    },
+    {
+      label: 'Recap',
+      tag: 'recap',
+      title: 'Recap',
+      body:
+        'A recursive function has a base case and a recursive case that shrinks the problem. The call stack keeps one frame per unfinished call, so memory equals the maximum depth. Trust the smaller call instead of tracing it. Repeated subproblems call for memoisation. Deep recursion can overflow the stack, so a loop is sometimes the safer choice.',
+      deeper:
+        '- Base case first; every call must move toward it.\n- Time ≈ calls × work per call; space ≈ max depth (stack frames).\n- Naive fib: O(φⁿ) time, O(n) space, 15 calls for n = 5. Memoised: O(n). Loop: O(n) time, O(1) space.\n- Python default limit is 1000 frames (`sys.setrecursionlimit`); C++ crashes on stack overflow.\n- `@lru_cache` / `@cache` in Python, a `vector` or `unordered_map` memo in C++.',
+      scene: { problem: 'fib', n: 5, memo: true },
+    },
+  ],
+  devNotes: [
+    'State the base case and the recurrence out loud before writing code; then state time (calls × work) and space (depth).',
+    'Python’s `@lru_cache` needs hashable arguments, so convert lists to tuples. Call `fn.cache_clear()` between test cases if the inputs change.',
+    'Avoid slicing (`nums[1:]`, `s[1:]`) in recursive calls: each slice copies O(n). Pass indices instead.',
+    'Recursion on linked lists or skewed trees has depth O(n). For 10⁵ nodes, Python needs a higher limit or an iterative version.',
+    'In C++, pass big containers by reference (`const vector<int>&`) to avoid copying them on every call.',
+  ],
+  interview: [
+    {
+      q: 'Reverse a linked list recursively (LeetCode 206).',
+      a:
+        'Trust the function: `reverse(head.next)` returns the reversed rest of the list, whose tail is `head.next`. Hook `head` after that tail and cut `head.next`. The base case is an empty list or a single node. Time O(n), space O(n) for the call stack (the iterative three-pointer version is O(1) space).\n\n' +
+        pc(
+          [
+            'def reverse_list(head):',
+            '    if head is None or head.next is None:',
+            '        return head                      # 0 or 1 node: already reversed',
+            '    new_head = reverse_list(head.next)   # trust: the rest comes back reversed',
+            '    head.next.next = head                # my old next now points back to me',
+            '    head.next = None',
+            '    return new_head',
+          ],
+          [
+            'ListNode* reverseList(ListNode* head) {',
+            '    if (!head || !head->next) return head;      // base case',
+            '    ListNode* newHead = reverseList(head->next); // trust the call',
+            '    head->next->next = head;',
+            '    head->next = nullptr;',
+            '    return newHead;',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'What is the space complexity of a recursive function?',
+      a: 'At least the **maximum recursion depth** times the size of one stack frame, plus any memory you allocate. It is not the total number of calls: naive fib makes O(φⁿ) calls but only n frames exist at once, so its space is O(n). Balanced-tree DFS uses O(log n) stack, a skewed tree O(n). Merge sort uses O(log n) stack plus O(n) for merging. Memoisation adds the cache size. Interviewers often catch candidates who call recursive code “O(1) space”.',
+    },
+    {
+      q: 'Climbing Stairs (LeetCode 70): you can take 1 or 2 steps. How many ways to reach step n?',
+      a:
+        'To reach step n, your last move was from n − 1 or from n − 2, so ways(n) = ways(n−1) + ways(n−2), with ways(1) = 1 and ways(2) = 2. That is Fibonacci-shaped, so naive recursion is exponential; memoise it to O(n), or loop with two variables for O(1) space. For n = 6 there are 13 ways.\n\n' +
+        pc(
+          [
+            'from functools import cache',
+            '',
+            '@cache',
+            'def climb_stairs(n: int) -> int:',
+            '    if n <= 2:',
+            '        return n                     # 1 way for 1 step, 2 ways for 2',
+            '    return climb_stairs(n - 1) + climb_stairs(n - 2)',
+          ],
+          [
+            'int climbStairs(int n) {',
+            '    if (n <= 2) return n;',
+            '    int a = 1, b = 2;                // ways(1), ways(2)',
+            '    for (int i = 3; i <= n; i++) { int c = a + b; a = b; b = c; }',
+            '    return b;',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'How do you convert a recursive DFS into an iterative one?',
+      a:
+        'Replace the call stack with your own stack. Push the start; while the stack is not empty, pop a node, process it, and push its children (in reverse order if you want the same visiting order as the recursion). Anything that must happen *after* the children (post-order work) needs an extra “visited” flag or a second push. This removes the depth limit, because a heap-allocated list can grow far beyond the call stack.\n\n' +
+        pc(
+          [
+            'def sum_iter(nums: list[int]) -> int:      # list_sum without recursion',
+            '    stack, total = list(nums), 0',
+            '    while stack:',
+            '        total += stack.pop()                # each pop = one "call"',
+            '    return total',
+          ],
+          [
+            'int sumIter(const vector<int>& nums) {',
+            '    vector<int> stack(nums.begin(), nums.end());',
+            '    int total = 0;',
+            '    while (!stack.empty()) { total += stack.back(); stack.pop_back(); }',
+            '    return total;',
+            '}',
+          ],
+        ),
+    },
+  ],
+  pitfalls: [
+    'A missing or unreachable base case, e.g. `fib(n)` with only `n == 1` handled, so `fib(0)` recurses forever.',
+    'Not shrinking the input (calling `f(n)` from `f(n)`), or shrinking past the base case (`n - 2` jumping from 1 to -1).',
+    'Assuming recursion is O(1) space; the stack is O(depth).',
+    'Hitting Python’s 1000-frame limit on large linear inputs; raise it or go iterative.',
+  ],
+};
+
+/* ───────────────────────── Lesson 2: Subsets & combinations ───────────────────────── */
+const subsetsLesson: Lesson = {
+  id: 'ds-subsets-combinations',
+  title: 'Subsets & Combinations',
+  minutes: 17,
+  level: 'Intermediate',
+  summary: 'To list every subset or combination, walk a decision tree: for each item decide include or exclude, and undo each choice on the way back.',
+  bigIdea: 'Building subsets is like packing a lunchbox from a row of snacks: for each snack you say “in” or “out”, and every different set of answers is a different lunch.',
+  learn: [
+    'The include/exclude decision tree behind every subset problem',
+    'The backtracking loop with a start index (choose → explore → un-choose)',
+    'Combinations (n choose k) with pruning',
+    'Combination Sum, where items can be reused',
+    'Handling duplicates by sorting and skipping equal neighbours',
+  ],
+  visual: { type: 'custom', widget: 'RecursionTree' },
+  steps: [
+    {
+      label: 'Problem',
+      tag: 'problem',
+      title: 'Subsets: every possible group',
+      body:
+        'LeetCode’s **Subsets** problem: given [1,2,3], return every possible **subset** (a group made by picking some of the items, possibly none). The answer has 8 subsets: [], [1], [2], [3], [1,2], [1,3], [2,3] and [1,2,3]. Order inside a subset does not matter, so [1,2] and [2,1] are the same subset.',
+      analogy: 'You have three snacks. How many different lunchboxes can you pack? Empty, one snack, two snacks or all three. Count them all and you get 8.',
+      deeper:
+        '**Subsets** (LeetCode 78): `nums` has distinct values; return the **power set** (the set of all subsets) in any order.\n\nEach of the n items is either in or out, so there are **2ⁿ** subsets. Copying each subset into the output costs up to n, so any solution is **Ω(n · 2ⁿ)** just to write the answer. That is fine because n is small (≤ 10 on LeetCode).\n\nA tiny n (≤ 20) together with “return all …” is the classic signal for **backtracking**.',
+      scene: { problem: 'subsets' },
+    },
+    {
+      label: 'Brute force',
+      tag: 'problem',
+      title: 'Brute force: nested loops or bitmasks',
+      body:
+        'With exactly 2 items you could write two nested loops, but the number of loops would have to change with the input size, which code can’t do. Another trick: count from 0 to 2ⁿ − 1 in binary and let each bit say “in” or “out”. It works, but it is hard to add rules such as “skip duplicates” or “stop when the sum is too big”.',
+      analogy: 'It’s like writing every lunchbox as a row of light switches: on means the snack is in. Fine for 3 snacks, but you can’t easily say “stop, this box is already too heavy”.',
+      deeper:
+        'Bitmask enumeration: mask `m` from 0 to 2ⁿ−1; bit i set ⇒ include `nums[i]`. **O(n · 2ⁿ)** time, no recursion. It is great for n ≤ 20 when every subset must be checked, and it is a common building block in bitmask DP.\n\n' +
+        pc(
+          [
+            'def subsets_bitmask(nums: list[int]) -> list[list[int]]:',
+            '    n = len(nums)',
+            '    return [[nums[i] for i in range(n) if mask >> i & 1]',
+            '            for mask in range(1 << n)]',
+          ],
+          [
+            'vector<vector<int>> subsetsBitmask(vector<int>& nums) {',
+            '    int n = nums.size();',
+            '    vector<vector<int>> res;',
+            '    for (int mask = 0; mask < (1 << n); mask++) {',
+            '        vector<int> s;',
+            '        for (int i = 0; i < n; i++) if (mask >> i & 1) s.push_back(nums[i]);',
+            '        res.push_back(s);',
+            '    }',
+            '    return res;',
+            '}',
+          ],
+        ) +
+        '\n\nThe weakness: you can’t **prune** (stop early on a branch that can’t work), because every mask is generated anyway.',
+      scene: { problem: 'subsets', n: 2 },
+    },
+    {
+      label: 'Key insight',
+      tag: 'concept',
+      title: 'A decision tree: include or exclude',
+      body:
+        'Think of it as a series of yes/no decisions. At the top, decide about 1: in or out? Each answer splits into two branches. Then decide about 2, then about 3. After three decisions you reach a **leaf** (an end point of the tree), and each of the 8 leaves is one subset. Walking this tree with recursion is called **backtracking**.',
+      analogy: 'Snack one: in or out? Then snack two: in or out? Each path of answers from the top to the bottom is one finished lunchbox.',
+      deeper:
+        'Recursion `dfs(i)` decides about `nums[i]`. Branch 1 appends it and recurses; then we **undo** (pop) and take branch 2 without it. At `i == n`, the current path is a complete subset.\n\n' +
+        pc(
+          [
+            'def subsets(nums: list[int]) -> list[list[int]]:',
+            '    res, path = [], []',
+            '    def dfs(i: int) -> None:',
+            '        if i == len(nums):            # decided every item: one subset',
+            '            res.append(path[:])       # copy! path keeps changing',
+            '            return',
+            '        path.append(nums[i])          # branch 1: include nums[i]',
+            '        dfs(i + 1)',
+            '        path.pop()                    # undo the choice',
+            '        dfs(i + 1)                    # branch 2: exclude nums[i]',
+            '    dfs(0)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> subsets(vector<int>& nums) {',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    function<void(int)> dfs = [&](int i) {',
+            '        if (i == (int)nums.size()) { res.push_back(path); return; }   // copies',
+            '        path.push_back(nums[i]);      // include',
+            '        dfs(i + 1);',
+            '        path.pop_back();              // undo',
+            '        dfs(i + 1);                   // exclude',
+            '    };',
+            '    dfs(0);',
+            '    return res;',
+            '}',
+          ],
+        ),
+      callout: { kind: 'key', text: 'Backtracking = depth-first search over a tree of choices, undoing each choice before trying the next one.' },
+      scene: { problem: 'subsets', n: 3 },
+    },
+    {
+      label: 'Loop style',
+      tag: 'technique',
+      title: 'The loop style: choose, explore, un-choose',
+      body:
+        'A second way, used in most backtracking problems: at each step, loop over the items that are still allowed and try each one in turn. **Choose** an item (add it), **explore** (recurse using only items after it), then **un-choose** (remove it). Here every point in the tree, not only the leaves, is a subset. The start index stops you from making [2,1] after [1,2].',
+      analogy: 'Snacks are lined up on a shelf. You may only grab snacks to the right of your last grab, so you never pack the same lunch twice in a different order.',
+      deeper:
+        pc(
+          [
+            'def subsets_loop(nums: list[int]) -> list[list[int]]:',
+            '    res, path = [], []',
+            '    def backtrack(start: int) -> None:',
+            '        res.append(path[:])            # every node is a valid subset',
+            '        for i in range(start, len(nums)):',
+            '            path.append(nums[i])       # choose',
+            '            backtrack(i + 1)           # explore: only later items',
+            '            path.pop()                 # un-choose',
+            '    backtrack(0)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> subsets(vector<int>& nums) {',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    function<void(int)> backtrack = [&](int start) {',
+            '        res.push_back(path);                       // every node counts',
+            '        for (int i = start; i < (int)nums.size(); i++) {',
+            '            path.push_back(nums[i]);               // choose',
+            '            backtrack(i + 1);                      // explore',
+            '            path.pop_back();                       // un-choose',
+            '        }',
+            '    };',
+            '    backtrack(0);',
+            '    return res;',
+            '}',
+          ],
+        ) +
+        '\n\nOutput order for [1,2,3]: `[], [1], [1,2], [1,2,3], [1,3], [2], [2,3], [3]`. The `start` index is what makes this produce **combinations** (order ignored) rather than permutations.',
+      scene: { problem: 'subsets', n: 2 },
+    },
+    {
+      label: 'Combinations',
+      tag: 'technique',
+      title: 'Combinations: pick exactly k',
+      body:
+        '**Combinations** asks for all groups of exactly **k** numbers from 1 to n. For n = 4 and k = 2: [1,2], [1,3], [1,4], [2,3], [2,4], [3,4]. Use the loop style, but only record a group once it has k items. Also **prune**: stop early if there are not enough numbers left to fill the group.',
+      analogy: 'Pick exactly 2 of 4 snacks. If you are on the last snack and still need two more, give up on that branch straight away.',
+      deeper:
+        '**Combinations** (LeetCode 77). Count = C(n, k) = n! / (k!(n−k)!); time **O(k · C(n, k))**.\n\n' +
+        pc(
+          [
+            'def combine(n: int, k: int) -> list[list[int]]:',
+            '    res, path = [], []',
+            '    def backtrack(start: int) -> None:',
+            '        if len(path) == k:',
+            '            res.append(path[:])',
+            '            return',
+            '        need = k - len(path)',
+            '        for x in range(start, n - need + 2):   # prune: leave room for `need`',
+            '            path.append(x)',
+            '            backtrack(x + 1)',
+            '            path.pop()',
+            '    backtrack(1)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> combine(int n, int k) {',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    function<void(int)> backtrack = [&](int start) {',
+            '        if ((int)path.size() == k) { res.push_back(path); return; }',
+            '        int need = k - path.size();',
+            '        for (int x = start; x <= n - need + 1; x++) {   // prune',
+            '            path.push_back(x);',
+            '            backtrack(x + 1);',
+            '            path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack(1);',
+            '    return res;',
+            '}',
+          ],
+        ) +
+        '\n\nThe bound `x ≤ n − need + 1` means “the first of the `need` remaining numbers must leave room for the rest”.',
+      callout: { kind: 'tip', text: 'Pruning doesn’t change the answer, only the speed. Prove each prune never cuts off a valid solution.' },
+      scene: { problem: 'subsets', n: 3, memo: false },
+    },
+    {
+      label: 'Reuse',
+      tag: 'technique',
+      title: 'Combination Sum: reuse allowed',
+      body:
+        '**Combination Sum**: using numbers [2,3,6,7] as many times as you like, find all groups that add up to 7. The answers are [2,2,3] and [7]. The one change: after choosing a number, recurse from the **same** index, not the next one, so it can be picked again. Sort first, and once a number is too big, stop the loop, because every later number is bigger.',
+      analogy: 'Making 7 coins of change from 2s, 3s, 6s and 7s: you can grab the same coin again, and once a coin is bigger than what’s left, every bigger coin is useless.',
+      deeper:
+        '**Combination Sum** (LeetCode 39): distinct positive candidates, unlimited reuse.\n\n' +
+        pc(
+          [
+            'def combination_sum(candidates: list[int], target: int) -> list[list[int]]:',
+            '    candidates.sort()',
+            '    res, path = [], []',
+            '    def backtrack(start: int, remain: int) -> None:',
+            '        if remain == 0:',
+            '            res.append(path[:])',
+            '            return',
+            '        for i in range(start, len(candidates)):',
+            '            if candidates[i] > remain:   # sorted: the rest are too big too',
+            '                break',
+            '            path.append(candidates[i])',
+            '            backtrack(i, remain - candidates[i])   # i, not i + 1: reuse',
+            '            path.pop()',
+            '    backtrack(0, target)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> combinationSum(vector<int>& cand, int target) {',
+            '    sort(cand.begin(), cand.end());',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    function<void(int, int)> backtrack = [&](int start, int remain) {',
+            '        if (remain == 0) { res.push_back(path); return; }',
+            '        for (int i = start; i < (int)cand.size() && cand[i] <= remain; i++) {',
+            '            path.push_back(cand[i]);',
+            '            backtrack(i, remain - cand[i]);   // reuse: stay at i',
+            '            path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack(0, target);',
+            '    return res;',
+            '}',
+          ],
+        ) +
+        '\n\nTime is exponential, roughly O(N^(T/m)) where T is the target and m the smallest candidate. Pruning by `remain` keeps it practical.',
+      scene: { problem: 'subsets', n: 2, memo: false },
+    },
+    {
+      label: 'Duplicates',
+      tag: 'technique',
+      title: 'Duplicates: sort, then skip equal neighbours',
+      body:
+        'If the input has repeats, like [1,2,2], the plain method produces [2] twice and [1,2] twice. The fix: **sort** so equal numbers sit side by side. Then, inside one loop, skip a number if it equals the one just before it at that same level. Each value is tried only once per position, so no copies appear.',
+      analogy: 'If two identical apples sit on the shelf, “first apple” and “second apple” make the same lunch. Decide about apples once per slot and move on.',
+      deeper:
+        '**Subsets II** (LeetCode 90). The rule `i > start and nums[i] == nums[i-1]` skips duplicates **at the same depth** (sibling branches) but still allows them **deeper** (so [2,2] is produced).\n\n' +
+        pc(
+          [
+            'def subsets_with_dup(nums: list[int]) -> list[list[int]]:',
+            '    nums.sort()                              # equal values side by side',
+            '    res, path = [], []',
+            '    def backtrack(start: int) -> None:',
+            '        res.append(path[:])',
+            '        for i in range(start, len(nums)):',
+            '            if i > start and nums[i] == nums[i - 1]:',
+            '                continue                     # same value, same depth: skip',
+            '            path.append(nums[i])',
+            '            backtrack(i + 1)',
+            '            path.pop()',
+            '    backtrack(0)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> subsetsWithDup(vector<int>& nums) {',
+            '    sort(nums.begin(), nums.end());',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    function<void(int)> backtrack = [&](int start) {',
+            '        res.push_back(path);',
+            '        for (int i = start; i < (int)nums.size(); i++) {',
+            '            if (i > start && nums[i] == nums[i - 1]) continue;   // skip dup',
+            '            path.push_back(nums[i]);',
+            '            backtrack(i + 1);',
+            '            path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack(0);',
+            '    return res;',
+            '}',
+          ],
+        ) +
+        '\n\nFor [1,2,2] → `[], [1], [1,2], [1,2,2], [2], [2,2]`: 6 subsets instead of 8.',
+      callout: { kind: 'warn', text: 'Use `i > start`, not `i > 0`. With `i > 0` you would also skip the second 2 deeper down and lose [2,2].' },
+      scene: { problem: 'subsets', n: 3, memo: true },
+    },
+    {
+      label: 'Template',
+      tag: 'technique',
+      title: 'The subset/combination template',
+      body:
+        'All of these problems share one skeleton: a result list, a **path** (the current choices), and a `backtrack(start)` function that records answers, loops over choices, then chooses, explores and un-chooses. You change only three things: when to record an answer, where the next call starts (i + 1, or i to allow reuse), and what to skip.',
+      analogy: 'It’s the same lunch-packing routine every time. Only the house rules change: exactly two snacks, repeats allowed, no identical lunches.',
+      deeper:
+        pc(
+          [
+            'def backtrack_template(items: list) -> list[list]:',
+            '    items.sort()                             # needed for dup-skip / break',
+            '    res, path = [], []',
+            '    def backtrack(start: int) -> None:',
+            '        if is_answer(path):                  # CHANGE: when to record',
+            '            res.append(path[:])              # always append a COPY',
+            '            # return here if answers cannot grow (fixed size k / exact sum)',
+            '        for i in range(start, len(items)):',
+            '            if should_skip(i, start):        # CHANGE: dup-skip / pruning',
+            '                continue                     # (or break if sorted and too big)',
+            '            path.append(items[i])            # choose',
+            '            backtrack(i + 1)                 # CHANGE: i + 1 once, i to reuse',
+            '            path.pop()                       # un-choose',
+            '    backtrack(0)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> backtrackTemplate(vector<int>& items) {',
+            '    sort(items.begin(), items.end());',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    function<void(int)> backtrack = [&](int start) {',
+            '        if (isAnswer(path)) res.push_back(path);          // CHANGE',
+            '        for (int i = start; i < (int)items.size(); i++) {',
+            '            if (shouldSkip(items, i, start)) continue;     // CHANGE',
+            '            path.push_back(items[i]);                      // choose',
+            '            backtrack(i + 1);                              // CHANGE: i to reuse',
+            '            path.pop_back();                               // un-choose',
+            '        }',
+            '    };',
+            '    backtrack(0);',
+            '    return res;',
+            '}',
+          ],
+        ),
+      scene: { problem: 'subsets', n: 2, memo: true },
+    },
+    {
+      label: 'When & list',
+      tag: 'tradeoff',
+      title: 'When to use it, and problems to practise',
+      body:
+        'Reach for this pattern when a problem says “return **all** subsets / combinations / groups”, “every way to choose”, or “all sets that sum to a target”, and the input is small (about 20 items or fewer). If order matters ([1,2] differs from [2,1]), you need **permutations** instead, shown here for contrast: 6 orders of [1,2,3].',
+      analogy: 'Choosing which friends come to a party is a combination. Deciding the order they stand in for a photo is a permutation.',
+      deeper:
+        '**Recognition:** “all possible”, “every combination”, “power set”, “k numbers that sum to n”, n ≤ 20. If only the **count** or the **best** is asked, DP (e.g. 0/1 knapsack, Partition Equal Subset Sum) is usually better.\n\n**Problem ladder:**\n\n- **Subsets** (78): include/exclude or loop style.\n- **Combinations** (77): stop at size k, prune by remaining room.\n- **Combination Sum** (39): recurse with `i` (reuse).\n- **Subsets II** (90): sort + `i > start` skip.\n- **Combination Sum II** (40): skip dups + `i + 1` + break when too big.\n- **Combination Sum III** (216): k numbers from 1–9 summing to n.\n- **Letter Case Permutation** (784): include/exclude on each letter’s case.\n- **Partition to K Equal Sum Subsets** (698): fill k buckets, heavy pruning.',
+      scene: { problem: 'permutations' },
+    },
+    {
+      label: 'Recap',
+      tag: 'recap',
+      title: 'Recap',
+      body:
+        'Subsets and combinations come from a decision tree: include or exclude each item. The loop style chooses, explores and un-chooses, with a start index so order is ignored. Stop at size k for combinations, recurse at the same index to allow reuse, and sort then skip equal neighbours to avoid duplicate answers.',
+      deeper:
+        '- Subsets: 2ⁿ answers, **O(n · 2ⁿ)** time, O(n) recursion depth (plus the output).\n- Combinations C(n, k): **O(k · C(n, k))**.\n- Combination Sum: exponential, pruned by `remain` and sorting.\n- Duplicates: `sort()` + `if i > start and a[i] == a[i-1]: continue`.\n- Always append a **copy** of the path (`path[:]` / C++ `push_back(path)` copies).\n- `start` index → combinations; a `used[]` array → permutations (next lesson).',
+      scene: { problem: 'subsets' },
+    },
+  ],
+  devNotes: [
+    'Say the size of the output (2ⁿ, C(n, k)) first; it sets the lower bound for the time complexity and shows the interviewer why exponential time is acceptable.',
+    'In Python `res.append(path)` stores a reference to the same list, which ends up empty. Use `path[:]` or `list(path)`.',
+    'Sort first whenever you need to skip duplicates or `break` on “too big”.',
+    'For counting-only questions (“how many subsets sum to k?”) switch to DP; backtracking is for listing them.',
+    'Python’s `itertools.combinations(nums, k)` and C++ bitmask loops are handy for quick checks, but interviewers want the hand-written backtracking.',
+  ],
+  interview: [
+    {
+      q: 'Combination Sum II (LeetCode 40): each candidate may be used once and the input has duplicates. Find all unique combinations summing to target.',
+      a:
+        'Sort, then backtrack with three rules: recurse with `i + 1` (each item used once), skip `candidates[i] == candidates[i-1]` when `i > start` (no duplicate combinations), and `break` once `candidates[i] > remain` (the rest are bigger). Time is O(2ⁿ · n) in the worst case, space O(n) besides the output. For [10,1,2,7,6,1,5], target 8: [1,1,6], [1,2,5], [1,7], [2,6].\n\n' +
+        pc(
+          [
+            'def combination_sum2(candidates: list[int], target: int) -> list[list[int]]:',
+            '    candidates.sort()',
+            '    res, path = [], []',
+            '    def backtrack(start: int, remain: int) -> None:',
+            '        if remain == 0:',
+            '            res.append(path[:])',
+            '            return',
+            '        for i in range(start, len(candidates)):',
+            '            if i > start and candidates[i] == candidates[i - 1]:',
+            '                continue                          # duplicate at this depth',
+            '            if candidates[i] > remain:',
+            '                break                             # sorted: stop',
+            '            path.append(candidates[i])',
+            '            backtrack(i + 1, remain - candidates[i])   # used once',
+            '            path.pop()',
+            '    backtrack(0, target)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> combinationSum2(vector<int>& c, int target) {',
+            '    sort(c.begin(), c.end());',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    function<void(int, int)> backtrack = [&](int start, int remain) {',
+            '        if (remain == 0) { res.push_back(path); return; }',
+            '        for (int i = start; i < (int)c.size() && c[i] <= remain; i++) {',
+            '            if (i > start && c[i] == c[i - 1]) continue;   // skip dup',
+            '            path.push_back(c[i]);',
+            '            backtrack(i + 1, remain - c[i]);',
+            '            path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack(0, target);',
+            '    return res;',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'Generate subsets iteratively, without recursion.',
+      a:
+        'Start with `[[]]`. For each number x, take every subset built so far and add a copy with x appended. After processing all n numbers you have 2ⁿ subsets. Same O(n · 2ⁿ) time, no recursion depth to worry about. (The bitmask loop is the other iterative option.)\n\n' +
+        pc(
+          [
+            'def subsets_iter(nums: list[int]) -> list[list[int]]:',
+            '    res = [[]]',
+            '    for x in nums:',
+            '        res += [s + [x] for s in res]   # every old subset, plus x',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> subsetsIter(vector<int>& nums) {',
+            '    vector<vector<int>> res = {{}};',
+            '    for (int x : nums) {',
+            '        int sz = res.size();',
+            '        for (int i = 0; i < sz; i++) { auto s = res[i]; s.push_back(x); res.push_back(s); }',
+            '    }',
+            '    return res;',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'What is the time complexity of generating all subsets, and why can’t you do better?',
+      a: 'There are 2ⁿ subsets with an average length of n/2, so just writing the output takes Θ(n · 2ⁿ). The backtracking tree has 2ⁿ⁺¹ − 1 nodes and each does O(1) work besides copying, so the algorithm matches that bound: it is **output-optimal**. Recursion depth is n, so extra space is O(n) beyond the output. For n = 20 that is about 2 × 10⁷ element copies, fine; for n = 30 it is not, which is why such problems keep n small.',
+    },
+  ],
+  pitfalls: [
+    'Appending `path` instead of a copy, so every saved answer is the same (eventually empty) list.',
+    'Forgetting to undo (`pop`) after the recursive call, so choices leak into sibling branches.',
+    'Using `i > 0` instead of `i > start` in the duplicate check, which loses valid answers like [2,2].',
+    'Recursing with `start` instead of `i + 1` (or `i`), which produces permutations or infinite loops instead of combinations.',
+  ],
+};
+
+/* ───────────────────────── Lesson 3: Permutations ───────────────────────── */
+const permutationsLesson: Lesson = {
+  id: 'ds-permutations',
+  title: 'Permutations',
+  minutes: 16,
+  level: 'Intermediate',
+  summary: 'To list every ordering, fill positions one at a time with any item not used yet: choose it, explore the rest, then un-choose it.',
+  bigIdea: 'Permutations are like arranging friends in a row for a photo: pick who stands first, then who stands second from those left, and so on, then swap people around to try every line-up.',
+  learn: [
+    'Why there are n! orderings and what the permutation tree looks like',
+    'The choose → explore → un-choose rhythm with a `used[]` array',
+    'The in-place swapping version',
+    'Permutations with duplicates (sort + skip rule)',
+    'Letter Combinations of a Phone Number and Next Permutation',
+  ],
+  visual: { type: 'custom', widget: 'RecursionTree' },
+  steps: [
+    {
+      label: 'Problem',
+      tag: 'problem',
+      title: 'Permutations: every possible order',
+      body:
+        'LeetCode’s **Permutations** problem: given [1,2,3], return every possible **ordering**. Here order matters, so [1,2,3] and [3,2,1] are different. There are 6: [1,2,3], [1,3,2], [2,1,3], [2,3,1], [3,1,2] and [3,2,1]. The tree shows how they are built, one position at a time.',
+      analogy: 'Three friends line up for a photo. Who stands on the left? Then who goes in the middle? The last spot goes to whoever is left.',
+      deeper:
+        '**Permutations** (LeetCode 46): distinct integers, return all orderings.\n\nThe first position has n choices, the second n − 1, … so there are **n!** permutations (3! = 6, 8! = 40,320, 10! ≈ 3.6 million). Each one has length n, so output alone is **Θ(n · n!)**. n is therefore tiny (≤ 8 on LeetCode). Factorial growth is even faster than 2ⁿ.',
+      scene: { problem: 'permutations' },
+    },
+    {
+      label: 'Brute force',
+      tag: 'problem',
+      title: 'Brute force: nested loops don’t scale',
+      body:
+        'For exactly 3 numbers you could write three nested loops and skip any repeats. But a 4-item input needs 4 loops, and a 10-item input needs 10. The code would have to change shape with the input! Recursion fixes this: each call handles **one** position and calls itself for the next one.',
+      analogy: 'Writing one loop per friend is like hiring one photographer per person in the photo. Instead, hire one who repeats the same job for each spot.',
+      deeper:
+        'Nested loops hard-code the depth. Recursion makes the depth a variable: the call stack *is* the loop nest.\n\n' +
+        pc(
+          [
+            'from itertools import permutations      # the library way (for testing)',
+            'perms = [list(p) for p in permutations([1, 2, 3])]',
+          ],
+          [
+            '#include <algorithm>',
+            'vector<int> a = {1, 2, 3};               // must start sorted',
+            'do { /* use a */ } while (next_permutation(a.begin(), a.end()));',
+          ],
+        ) +
+        '\n\nLibraries are fine for checking your answer, but interviewers want to see the backtracking.',
+      scene: { problem: 'permutations', n: 2 },
+    },
+    {
+      label: 'Key insight',
+      tag: 'concept',
+      title: 'Choose, explore, un-choose',
+      body:
+        'At each level of the tree, pick **any** item that is not in the line-up yet. That is the **choose** step. Then recurse to fill the next position: **explore**. When that call returns, take the item back out: **un-choose**. Now the next item can have a turn in this spot. Unlike subsets, there is no start index: any unused item can go next.',
+      analogy: 'Put Asha in the first spot and try every arrangement of the others. Then ask Asha to step out, put Ben first, and repeat.',
+      deeper:
+        'Subsets/combinations loop over `i in range(start, n)` because order doesn’t matter. Permutations loop over **all** `i` and skip the ones already used, because order does matter.\n\nThe tree has n choices at level 0, n − 1 at level 1, … giving n! leaves and about e · n! nodes in total. Depth is n, so recursion space is **O(n)**.',
+      callout: { kind: 'key', text: 'Combinations: “only items after the last one” (start index). Permutations: “any item not used yet” (used[] array).' },
+      scene: { problem: 'permutations', n: 3 },
+    },
+    {
+      label: 'used[]',
+      tag: 'technique',
+      title: 'Tracking used items with a used[] array',
+      body:
+        'Keep a list of true/false flags called **used**, one per item. Before picking item i, check that it is not already used. Mark it used, add it to the path, recurse, then unmark it and remove it. When the path is as long as the input, you have one complete permutation.',
+      analogy: 'Each friend holds a card that says “in the photo” or “waiting”. You only call up friends whose card says “waiting”.',
+      deeper:
+        pc(
+          [
+            'def permute(nums: list[int]) -> list[list[int]]:',
+            '    res, path, used = [], [], [False] * len(nums)',
+            '    def backtrack() -> None:',
+            '        if len(path) == len(nums):          # every position filled',
+            '            res.append(path[:])',
+            '            return',
+            '        for i in range(len(nums)):',
+            '            if used[i]:',
+            '                continue',
+            '            used[i] = True; path.append(nums[i])     # choose',
+            '            backtrack()                              # explore',
+            '            used[i] = False; path.pop()              # un-choose',
+            '    backtrack()',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> permute(vector<int>& nums) {',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    vector<bool> used(nums.size(), false);',
+            '    function<void()> backtrack = [&]() {',
+            '        if (path.size() == nums.size()) { res.push_back(path); return; }',
+            '        for (size_t i = 0; i < nums.size(); i++) {',
+            '            if (used[i]) continue;',
+            '            used[i] = true; path.push_back(nums[i]);    // choose',
+            '            backtrack();                                 // explore',
+            '            used[i] = false; path.pop_back();            // un-choose',
+            '        }',
+            '    };',
+            '    backtrack();',
+            '    return res;',
+            '}',
+          ],
+        ) +
+        '\n\nTime **O(n · n!)**, space O(n) for `path`, `used` and the stack (plus the output).',
+      scene: { problem: 'permutations', n: 2 },
+    },
+    {
+      label: 'Swapping',
+      tag: 'technique',
+      title: 'The swapping version: no extra array',
+      body:
+        'Another way needs no **used** list. Think of the array as the line-up itself. To fill position `first`, swap each remaining item into that spot one at a time, recurse on `first + 1`, then swap it back. Everything to the left of `first` is fixed; everything to the right is still waiting for a spot.',
+      analogy: 'Instead of a waiting room, the friends already stand in a row. To try someone in the first spot, they simply swap places with whoever is standing there.',
+      deeper:
+        pc(
+          [
+            'def permute_swap(nums: list[int]) -> list[list[int]]:',
+            '    res = []',
+            '    def backtrack(first: int) -> None:',
+            '        if first == len(nums):',
+            '            res.append(nums[:])',
+            '            return',
+            '        for i in range(first, len(nums)):',
+            '            nums[first], nums[i] = nums[i], nums[first]   # choose nums[i]',
+            '            backtrack(first + 1)',
+            '            nums[first], nums[i] = nums[i], nums[first]   # swap back',
+            '    backtrack(0)',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> permute(vector<int>& nums) {',
+            '    vector<vector<int>> res;',
+            '    function<void(int)> backtrack = [&](int first) {',
+            '        if (first == (int)nums.size()) { res.push_back(nums); return; }',
+            '        for (int i = first; i < (int)nums.size(); i++) {',
+            '            swap(nums[first], nums[i]);     // choose',
+            '            backtrack(first + 1);            // explore',
+            '            swap(nums[first], nums[i]);     // un-choose',
+            '        }',
+            '    };',
+            '    backtrack(0);',
+            '    return res;',
+            '}',
+          ],
+        ) +
+        '\n\nSame O(n · n!) time, O(n) stack, no `used` array. The output order is not lexicographic, and handling duplicates is trickier, so the `used[]` version is usually the safer interview choice.',
+      scene: { problem: 'permutations', n: 3, memo: false },
+    },
+    {
+      label: 'Duplicates',
+      tag: 'technique',
+      title: 'Permutations with duplicates',
+      body:
+        'With [1,1,2] the plain method prints [1,1,2] twice, because swapping the two 1s looks different to the computer but not to us. Fix: **sort** first, and skip a number if it equals the previous number **and** that previous twin is not currently used. That forces twins to be placed in a fixed order, so each line-up appears once. The answer: [1,1,2], [1,2,1], [2,1,1].',
+      analogy: 'Identical twins in a photo: swapping them gives the same picture. So the rule is: the left twin always gets placed before the right twin.',
+      deeper:
+        '**Permutations II** (LeetCode 47).\n\n' +
+        pc(
+          [
+            'def permute_unique(nums: list[int]) -> list[list[int]]:',
+            '    nums.sort()',
+            '    res, path, used = [], [], [False] * len(nums)',
+            '    def backtrack() -> None:',
+            '        if len(path) == len(nums):',
+            '            res.append(path[:])',
+            '            return',
+            '        for i in range(len(nums)):',
+            '            if used[i]:',
+            '                continue',
+            '            if i > 0 and nums[i] == nums[i - 1] and not used[i - 1]:',
+            '                continue        # its equal twin is unused: skip this copy',
+            '            used[i] = True; path.append(nums[i])',
+            '            backtrack()',
+            '            used[i] = False; path.pop()',
+            '    backtrack()',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> permuteUnique(vector<int>& nums) {',
+            '    sort(nums.begin(), nums.end());',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    vector<bool> used(nums.size(), false);',
+            '    function<void()> backtrack = [&]() {',
+            '        if (path.size() == nums.size()) { res.push_back(path); return; }',
+            '        for (size_t i = 0; i < nums.size(); i++) {',
+            '            if (used[i]) continue;',
+            '            if (i > 0 && nums[i] == nums[i - 1] && !used[i - 1]) continue;',
+            '            used[i] = true; path.push_back(nums[i]);',
+            '            backtrack();',
+            '            used[i] = false; path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack();',
+            '    return res;',
+            '}',
+          ],
+        ),
+      callout: { kind: 'warn', text: 'The skip rule needs sorted input. Without `sort()`, equal values are not neighbours and duplicates slip through.' },
+      scene: { problem: 'permutations', n: 2, memo: true },
+    },
+    {
+      label: 'Template',
+      tag: 'technique',
+      title: 'The permutation template',
+      body:
+        'The skeleton: a result list, a path, a **used** list, and a backtrack function. It records the path when it is full, loops over every index, skips used ones (and duplicate twins if needed), then chooses, explores and un-chooses. The comments mark what changes from problem to problem.',
+      analogy: 'It’s the photographer’s routine: fill the next spot with someone who is still waiting, take the photo when every spot is full, then reshuffle.',
+      deeper:
+        pc(
+          [
+            'def permutation_template(items: list) -> list[list]:',
+            '    items.sort()                                 # only if dedup is needed',
+            '    res, path, used = [], [], [False] * len(items)',
+            '    def backtrack() -> None:',
+            '        if len(path) == len(items):              # CHANGE: goal (e.g. length k)',
+            '            res.append(path[:])',
+            '            return',
+            '        for i in range(len(items)):',
+            '            if used[i]:',
+            '                continue',
+            '            if i > 0 and items[i] == items[i - 1] and not used[i - 1]:',
+            '                continue                         # CHANGE: dedup rule (optional)',
+            '            used[i] = True; path.append(items[i])         # choose',
+            '            backtrack()                                    # explore',
+            '            used[i] = False; path.pop()                    # un-choose',
+            '    backtrack()',
+            '    return res',
+          ],
+          [
+            'vector<vector<int>> permutationTemplate(vector<int>& items) {',
+            '    sort(items.begin(), items.end());',
+            '    vector<vector<int>> res;',
+            '    vector<int> path;',
+            '    vector<bool> used(items.size(), false);',
+            '    function<void()> backtrack = [&]() {',
+            '        if (path.size() == items.size()) { res.push_back(path); return; }  // CHANGE',
+            '        for (size_t i = 0; i < items.size(); i++) {',
+            '            if (used[i]) continue;',
+            '            if (i > 0 && items[i] == items[i - 1] && !used[i - 1]) continue; // CHANGE',
+            '            used[i] = true; path.push_back(items[i]);',
+            '            backtrack();',
+            '            used[i] = false; path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack();',
+            '    return res;',
+            '}',
+          ],
+        ),
+      scene: { problem: 'permutations' },
+    },
+    {
+      label: 'Phone letters',
+      tag: 'example',
+      title: 'Letter Combinations of a Phone Number',
+      body:
+        'On an old phone keypad, 2 means “abc” and 3 means “def”. Given the digits "23", list every word they could type: ad, ae, af, bd, be, bf, cd, ce, cf. It’s the same choose / explore / un-choose rhythm, but each level of the tree has its **own** set of choices: the letters of that digit.',
+      analogy: 'It’s like choosing an outfit: pick one shirt from the shirt drawer, then one pair of trousers from the trouser drawer. Every pairing is a different outfit.',
+      deeper:
+        '**Letter Combinations of a Phone Number** (LeetCode 17). This is a **Cartesian product** (one pick from each group), not a true permutation. Time **O(4ⁿ · n)** (7 and 9 have four letters), depth n.\n\n' +
+        pc(
+          [
+            'def letter_combinations(digits: str) -> list[str]:',
+            '    if not digits:',
+            '        return []',
+            '    keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",',
+            '            "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}',
+            '    res, path = [], []',
+            '    def backtrack(i: int) -> None:',
+            '        if i == len(digits):',
+            '            res.append("".join(path))',
+            '            return',
+            '        for ch in keys[digits[i]]:      # choices depend on the level',
+            '            path.append(ch)',
+            '            backtrack(i + 1)',
+            '            path.pop()',
+            '    backtrack(0)',
+            '    return res',
+          ],
+          [
+            'vector<string> letterCombinations(string digits) {',
+            '    if (digits.empty()) return {};',
+            '    vector<string> keys = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};',
+            '    vector<string> res;',
+            '    string path;',
+            '    function<void(int)> backtrack = [&](int i) {',
+            '        if (i == (int)digits.size()) { res.push_back(path); return; }',
+            '        for (char ch : keys[digits[i] - \'0\']) {',
+            '            path.push_back(ch);',
+            '            backtrack(i + 1);',
+            '            path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack(0);',
+            '    return res;',
+            '}',
+          ],
+        ),
+      scene: { problem: 'permutations', n: 3, memo: true },
+    },
+    {
+      label: 'When & list',
+      tag: 'tradeoff',
+      title: 'When to use it, and problems to practise',
+      body:
+        'Use the permutation pattern when the problem asks for **all orderings** or **arrangements**: “all permutations”, “every possible order”, “arrange these”. Inputs will be tiny, around 8–10 items, because n! grows so fast. If order does not matter, use subsets or combinations instead. Here is the subsets tree again for comparison.',
+      analogy: 'If the question is “who comes to the party?”, it’s subsets. If it’s “in what order do they arrive?”, it’s permutations.',
+      deeper:
+        '**Recognition:** “all permutations / arrangements / orderings”, “rearrange”, tiny n (≤ 10). If you only need the **next** or the **k-th** ordering, use a direct O(n) algorithm instead (see the interview answers).\n\n**Problem ladder:**\n\n- **Permutations** (46): used[] or swapping.\n- **Letter Combinations of a Phone Number** (17): choices per level.\n- **Permutations II** (47): sort + twin-skip rule.\n- **Letter Case Permutation** (784): two choices per letter.\n- **Next Permutation** (31): find the drop, swap, reverse the suffix.\n- **Permutation Sequence** (60): factorial number system, no backtracking.\n- **Beautiful Arrangement** (526): permutations with a pruning check per position.\n- **Word Ladder II / N-Queens**: permutation-like search with heavy pruning (next lesson).',
+      scene: { problem: 'subsets' },
+    },
+    {
+      label: 'Recap',
+      tag: 'recap',
+      title: 'Recap',
+      body:
+        'A permutation fills positions one at a time with any unused item: choose, explore, un-choose. A **used** list (or in-place swapping) tracks who is already placed. Sort and skip unused twins to avoid duplicate orderings. There are n! orderings, so these problems always have tiny inputs.',
+      deeper:
+        '- Count: n!; time **O(n · n!)**; recursion depth n, extra space O(n).\n- `used[]` version: loop over all i, skip used. Swap version: swap i into `first`, recurse, swap back.\n- Duplicates: `sort()` + `if i > 0 and a[i] == a[i-1] and not used[i-1]: continue`.\n- Phone letters: per-level choices, O(4ⁿ · n).\n- Next / k-th permutation: O(n) direct algorithms, no backtracking.',
+      scene: { problem: 'permutations', n: 3 },
+    },
+  ],
+  devNotes: [
+    'Mention n! early: “8! is 40,320, so listing them all is fine.” It justifies the exponential solution.',
+    'C++ `std::next_permutation` on a sorted vector generates every permutation in lexicographic order and handles duplicates automatically. Great for brute-force checks.',
+    'Building strings: in Python append characters to a list and `"".join` at the end; in C++ `push_back` / `pop_back` on a `std::string`.',
+    'If the problem has extra constraints per position (Beautiful Arrangement, N-Queens), check them before recursing: prune early, not at the leaf.',
+  ],
+  interview: [
+    {
+      q: 'Next Permutation (LeetCode 31): rearrange nums into the next lexicographically greater order, in place.',
+      a:
+        'Scan from the right for the first index i with `nums[i] < nums[i+1]` (the suffix after i is descending, so it is already the largest arrangement). If there is none, the whole array is the last permutation: reverse it. Otherwise swap `nums[i]` with the rightmost element bigger than it, then reverse the suffix after i to make it as small as possible. O(n) time, O(1) space.\n\n' +
+        pc(
+          [
+            'def next_permutation(nums: list[int]) -> None:',
+            '    i = len(nums) - 2',
+            '    while i >= 0 and nums[i] >= nums[i + 1]:    # find the first drop',
+            '        i -= 1',
+            '    if i >= 0:',
+            '        j = len(nums) - 1',
+            '        while nums[j] <= nums[i]:               # rightmost bigger value',
+            '            j -= 1',
+            '        nums[i], nums[j] = nums[j], nums[i]',
+            '    nums[i + 1:] = reversed(nums[i + 1:])       # smallest suffix',
+          ],
+          [
+            'void nextPermutation(vector<int>& nums) {',
+            '    int i = (int)nums.size() - 2;',
+            '    while (i >= 0 && nums[i] >= nums[i + 1]) i--;     // first drop',
+            '    if (i >= 0) {',
+            '        int j = (int)nums.size() - 1;',
+            '        while (nums[j] <= nums[i]) j--;               // rightmost bigger',
+            '        swap(nums[i], nums[j]);',
+            '    }',
+            '    reverse(nums.begin() + (i + 1), nums.end());      // smallest suffix',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'Permutation Sequence (LeetCode 60): return the k-th permutation of 1..n without generating them all.',
+      a:
+        'Each choice of first digit owns a block of (n−1)! permutations. With k zero-based, the first digit is at index k // (n−1)! of the remaining digits; set k %= (n−1)! and repeat with one digit fewer. That is the factorial number system. O(n²) time with list removal (O(n log n) with a Fenwick tree), O(n) space. For n = 3, k = 3 the answer is "213".\n\n' +
+        pc(
+          [
+            'from math import factorial',
+            '',
+            'def get_permutation(n: int, k: int) -> str:',
+            '    digits = [str(d) for d in range(1, n + 1)]',
+            '    k -= 1                                  # zero-based',
+            '    out = []',
+            '    for i in range(n, 0, -1):',
+            '        block = factorial(i - 1)            # permutations per first digit',
+            '        idx, k = divmod(k, block)',
+            '        out.append(digits.pop(idx))',
+            '    return "".join(out)',
+          ],
+          [
+            'string getPermutation(int n, int k) {',
+            '    vector<int> fact(n + 1, 1);',
+            '    for (int i = 1; i <= n; i++) fact[i] = fact[i - 1] * i;',
+            '    string digits, out;',
+            '    for (int d = 1; d <= n; d++) digits += char(\'0\' + d);',
+            '    k--;                                            // zero-based',
+            '    for (int i = n; i >= 1; i--) {',
+            '        int idx = k / fact[i - 1];',
+            '        k %= fact[i - 1];',
+            '        out += digits[idx];',
+            '        digits.erase(digits.begin() + idx);',
+            '    }',
+            '    return out;',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'Why does the duplicate rule check `not used[i - 1]` (and what happens if you use `used[i - 1]` instead)?',
+      a: 'After sorting, equal values are neighbours. `not used[i-1]` means: “my identical twin to the left has not been placed in the current path, so placing me first would create the same ordering as placing my twin first”. This forces equal values to appear in left-to-right order, so each distinct ordering is produced exactly once. Using `used[i-1]` instead also gives correct output (it forces right-to-left order), but it prunes much later in the tree, so it explores far more dead branches. Interviewers like hearing why the first version is faster.',
+    },
+  ],
+  pitfalls: [
+    'Using a start index (combination style) for permutations, which loses orderings like [2,1].',
+    'Forgetting to reset `used[i] = False` (or to swap back), which corrupts every later branch.',
+    'Applying the twin-skip rule without sorting first.',
+    'Generating all n! permutations when only the next or k-th one is needed (O(n) algorithms exist).',
+  ],
+};
+
+/* ───────────────────────── Lesson 4: Backtracking with pruning ───────────────────────── */
+const pruningLesson: Lesson = {
+  id: 'ds-backtracking-pruning',
+  title: 'Backtracking with Pruning: N-Queens, Sudoku, Word Search',
+  minutes: 20,
+  level: 'Advanced',
+  summary: 'Hard search problems become fast when you check the rules after every move and abandon a branch the moment it breaks one.',
+  bigIdea: 'Backtracking with pruning is like solving a maze with chalk: walk forward, and the moment you hit a dead end, walk back to the last junction and try the next path. Never walk to the end of a corridor you can already see is blocked.',
+  learn: [
+    'The N-Queens problem and why brute force is hopeless',
+    'Pruning: checking constraints after every choice instead of at the end',
+    'O(1) attack checks with column and diagonal sets',
+    'Generate Parentheses, Word Search and Sudoku with the same skeleton',
+    'How to estimate the complexity of backtracking',
+  ],
+  visual: { type: 'custom', widget: 'RecursionTree' },
+  steps: [
+    {
+      label: 'Problem',
+      tag: 'problem',
+      title: 'N-Queens',
+      body:
+        'Place **n** queens on an n × n chessboard so that no two attack each other. A queen attacks along its row, its column and both diagonals. For a 4 × 4 board there are exactly **2** solutions. The tree shows the search: each level places one queen in the next row, and ✕ marks a branch that was cut off.',
+      analogy: 'Imagine seating four guests who all argue with anyone in the same row, column or diagonal. You need a seating plan where nobody can see an enemy.',
+      deeper:
+        '**N-Queens** (LeetCode 51): return all boards; **N-Queens II** (52): return just the count.\n\nKnown counts: n = 4 → 2, n = 5 → 10, n = 6 → 4, n = 8 → 92. Solutions for n = 4, written as the column of the queen in each row: `[1,3,0,2]` and `[2,0,3,1]`.\n\nThis is a **constraint satisfaction** problem: choose values (queen columns) subject to rules (no attacks). Backtracking with pruning is the standard tool.',
+      scene: { problem: 'nqueens' },
+    },
+    {
+      label: 'Brute force',
+      tag: 'problem',
+      title: 'Brute force: try every arrangement',
+      body:
+        'Since no two queens can share a row or a column, each row gets exactly one queen in a different column. So a board is just an **ordering** of the columns, a permutation, like the tree shown. Brute force: generate all n! orderings, then check the diagonals of each. For n = 8 that is 40,320 boards, and the number grows terribly fast.',
+      analogy: 'It’s like writing out every possible seating plan in full, and only afterwards checking whether anyone is sitting next to an enemy.',
+      deeper:
+        'Placing 8 queens anywhere on 64 squares: C(64, 8) ≈ 4.4 × 10⁹ boards. One per row and column: 8! = 40,320. That is better, but every board is still built completely before it is checked.\n\n' +
+        pc(
+          [
+            'from itertools import permutations',
+            '',
+            'def n_queens_brute(n: int) -> int:',
+            '    count = 0',
+            '    for cols in permutations(range(n)):          # n! full boards',
+            '        if all(abs(cols[r1] - cols[r2]) != r2 - r1  # no shared diagonal',
+            '               for r1 in range(n) for r2 in range(r1 + 1, n)):',
+            '            count += 1',
+            '    return count',
+          ],
+          [
+            'int nQueensBrute(int n) {',
+            '    vector<int> cols(n);',
+            '    iota(cols.begin(), cols.end(), 0);           // 0, 1, ..., n-1',
+            '    int count = 0;',
+            '    do {',
+            '        bool ok = true;',
+            '        for (int r1 = 0; r1 < n && ok; r1++)',
+            '            for (int r2 = r1 + 1; r2 < n && ok; r2++)',
+            '                if (abs(cols[r1] - cols[r2]) == r2 - r1) ok = false;',
+            '        count += ok;',
+            '    } while (next_permutation(cols.begin(), cols.end()));',
+            '    return count;',
+            '}',
+          ],
+        ) +
+        '\n\n**O(n! · n²)**. For n = 12 that is 4.8 × 10⁸ boards times 66 checks each: too slow.',
+      scene: { problem: 'permutations' },
+    },
+    {
+      label: 'Key insight',
+      tag: 'concept',
+      title: 'Prune: stop the moment a rule breaks',
+      body:
+        'If the first two queens already attack each other, every board built on top of them is doomed. So check the rules **after each queen**. If the new queen is attacked, don’t go deeper; go back and try the next column. Cutting off a whole branch early is called **pruning**. On the 4 × 4 board most branches die after one or two queens.',
+      analogy: 'In a maze, as soon as you see a wall ahead you turn back at once, instead of walking right up to it and checking every corridor behind it.',
+      deeper:
+        'Backtracking = DFS over partial solutions + **feasibility check at every node**. A prune at depth d removes an entire subtree of up to (n − d)! leaves.\n\nFor n = 4, the 4! = 24 leaves of the full permutation tree shrink to a handful of explored nodes, and only 2 complete boards survive. For n = 8 the pruned search visits about 2,000 nodes and finds all 92 solutions, compared with 40,320 full boards for brute force.\n\nThe golden rule: **check as early as possible**. Rejecting a partial board costs O(1); building a full one and rejecting it costs O(n²).',
+      callout: { kind: 'key', text: 'Pruning turns “generate everything, then filter” into “never generate the bad stuff in the first place”.' },
+      scene: { problem: 'nqueens', n: 4 },
+    },
+    {
+      label: 'O(1) checks',
+      tag: 'technique',
+      title: 'N-Queens with O(1) attack checks',
+      body:
+        'To check quickly whether a square is attacked, keep three sets: used **columns**, used **diagonals** and used **anti-diagonals**. Squares on the same diagonal share the same row minus column. Squares on the same anti-diagonal share the same row plus column. So one lookup in each set tells you if a square is safe. A 5 × 5 board has 10 solutions.',
+      analogy: 'Instead of looking around the whole room for enemies, each guest just checks three guest lists: “my column”, “my diagonal” and “my other diagonal”.',
+      deeper:
+        'Row r, column c: same diagonal ⇔ equal `r − c`; same anti-diagonal ⇔ equal `r + c`.\n\n' +
+        pc(
+          [
+            'def solve_n_queens(n: int) -> list[list[str]]:',
+            '    res, cols, diag, anti = [], set(), set(), set()',
+            '    board = [["."] * n for _ in range(n)]',
+            '    def backtrack(r: int) -> None:',
+            '        if r == n:',
+            '            res.append(["".join(row) for row in board])',
+            '            return',
+            '        for c in range(n):',
+            '            if c in cols or r - c in diag or r + c in anti:',
+            '                continue                       # prune: attacked',
+            '            cols.add(c); diag.add(r - c); anti.add(r + c); board[r][c] = "Q"',
+            '            backtrack(r + 1)',
+            '            cols.remove(c); diag.remove(r - c); anti.remove(r + c); board[r][c] = "."',
+            '    backtrack(0)',
+            '    return res',
+          ],
+          [
+            'vector<vector<string>> solveNQueens(int n) {',
+            '    vector<vector<string>> res;',
+            '    vector<string> board(n, string(n, \'.\'));',
+            '    vector<bool> col(n), diag(2 * n), anti(2 * n);',
+            '    function<void(int)> backtrack = [&](int r) {',
+            '        if (r == n) { res.push_back(board); return; }',
+            '        for (int c = 0; c < n; c++) {',
+            '            if (col[c] || diag[r - c + n] || anti[r + c]) continue;   // attacked',
+            '            col[c] = diag[r - c + n] = anti[r + c] = true; board[r][c] = \'Q\';',
+            '            backtrack(r + 1);',
+            '            col[c] = diag[r - c + n] = anti[r + c] = false; board[r][c] = \'.\';',
+            '        }',
+            '    };',
+            '    backtrack(0);',
+            '    return res;',
+            '}',
+          ],
+        ),
+      scene: { problem: 'nqueens', n: 5 },
+    },
+    {
+      label: 'Parentheses',
+      tag: 'technique',
+      title: 'Generate Parentheses: prune with counts',
+      body:
+        'List every valid way to write n pairs of brackets. For n = 3 there are 5: ((())), (()()), (())(), ()(()), ()()(). Each position is a two-way choice, “(” or “)”, like the in/out tree shown. Two rules prune it: you may open a bracket only if fewer than n are open so far, and close one only if more are open than closed.',
+      analogy: 'Like a door counter at a party: nobody can leave who never came in, and the party has room for only n guests in total.',
+      deeper:
+        '**Generate Parentheses** (LeetCode 22). Without pruning there are 2²ⁿ strings; with pruning we only ever build valid prefixes. The answer count is the **Catalan number** Cₙ ≈ 4ⁿ / (n^1.5 · √π) (5 for n = 3, 42 for n = 5).\n\n' +
+        pc(
+          [
+            'def generate_parenthesis(n: int) -> list[str]:',
+            '    res, path = [], []',
+            '    def backtrack(open_: int, close: int) -> None:',
+            '        if len(path) == 2 * n:',
+            '            res.append("".join(path))',
+            '            return',
+            '        if open_ < n:                  # may still open',
+            '            path.append("("); backtrack(open_ + 1, close); path.pop()',
+            '        if close < open_:              # may only close what is open',
+            '            path.append(")"); backtrack(open_, close + 1); path.pop()',
+            '    backtrack(0, 0)',
+            '    return res',
+          ],
+          [
+            'vector<string> generateParenthesis(int n) {',
+            '    vector<string> res;',
+            '    string path;',
+            '    function<void(int, int)> backtrack = [&](int open, int close) {',
+            '        if ((int)path.size() == 2 * n) { res.push_back(path); return; }',
+            '        if (open < n) { path.push_back(\'(\'); backtrack(open + 1, close); path.pop_back(); }',
+            '        if (close < open) { path.push_back(\')\'); backtrack(open, close + 1); path.pop_back(); }',
+            '    };',
+            '    backtrack(0, 0);',
+            '    return res;',
+            '}',
+          ],
+        ),
+      callout: { kind: 'tip', text: 'Good pruning rules come from asking: “what must be true of every prefix of a valid answer?”' },
+      scene: { problem: 'subsets' },
+    },
+    {
+      label: 'Word search',
+      tag: 'technique',
+      title: 'Word Search: backtracking on a grid',
+      body:
+        'Given a grid of letters, can you trace a word by stepping up, down, left or right, without reusing a square? From each square that matches the first letter, try the four directions. **Prune** at once if you step off the grid or the letter is wrong. Mark a square as used while you stand on it, and **un-mark** it when you step back.',
+      analogy: 'Like a word-snake game with chalk: you mark the squares you’ve walked on, and you rub the chalk off as you back up so another path can use them.',
+      deeper:
+        '**Word Search** (LeetCode 79). Time **O(m · n · 3^L)** for an m × n grid and word length L (after the first step only 3 directions are new). Space O(L) for the recursion.\n\n' +
+        pc(
+          [
+            'def exist(board: list[list[str]], word: str) -> bool:',
+            '    rows, cols = len(board), len(board[0])',
+            '    def dfs(r: int, c: int, i: int) -> bool:',
+            '        if i == len(word):',
+            '            return True',
+            '        if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:',
+            '            return False                   # prune: off grid or wrong letter',
+            '        board[r][c] = "#"                  # choose: mark as used',
+            '        found = (dfs(r + 1, c, i + 1) or dfs(r - 1, c, i + 1) or',
+            '                 dfs(r, c + 1, i + 1) or dfs(r, c - 1, i + 1))',
+            '        board[r][c] = word[i]              # un-choose: restore',
+            '        return found',
+            '    return any(dfs(r, c, 0) for r in range(rows) for c in range(cols))',
+          ],
+          [
+            'bool exist(vector<vector<char>>& board, string word) {',
+            '    int rows = board.size(), cols = board[0].size();',
+            '    function<bool(int, int, int)> dfs = [&](int r, int c, int i) {',
+            '        if (i == (int)word.size()) return true;',
+            '        if (r < 0 || r >= rows || c < 0 || c >= cols || board[r][c] != word[i]) return false;',
+            '        board[r][c] = \'#\';                                 // mark as used',
+            '        bool found = dfs(r + 1, c, i + 1) || dfs(r - 1, c, i + 1) ||',
+            '                     dfs(r, c + 1, i + 1) || dfs(r, c - 1, i + 1);',
+            '        board[r][c] = word[i];                             // restore',
+            '        return found;',
+            '    };',
+            '    for (int r = 0; r < rows; r++)',
+            '        for (int c = 0; c < cols; c++)',
+            '            if (dfs(r, c, 0)) return true;',
+            '    return false;',
+            '}',
+          ],
+        ),
+      scene: { problem: 'nqueens', n: 6 },
+    },
+    {
+      label: 'Sudoku',
+      tag: 'technique',
+      title: 'Sudoku solver: stop at the first solution',
+      body:
+        'Sudoku fills a 9 × 9 grid so that every row, column and 3 × 3 box has the digits 1 to 9 once each. Go through the empty cells one by one. For each, try only digits not already in its row, column or box. If no digit fits, go back and change an earlier cell. As soon as the grid is full, stop: one solution is enough.',
+      analogy: 'It’s like doing a sudoku in pencil: write a guess, carry on, and if you get stuck, rub out your latest guesses and try a different number.',
+      deeper:
+        '**Sudoku Solver** (LeetCode 37). Make `backtrack` return **True** on success so every level stops immediately. Three sets (or bitmasks) per row, column and box give O(1) checks.\n\n' +
+        pc(
+          [
+            'def solve_sudoku(board: list[list[str]]) -> None:',
+            '    rows, cols, boxes = [set() for _ in range(9)], [set() for _ in range(9)], [set() for _ in range(9)]',
+            '    empty = []',
+            '    for r in range(9):',
+            '        for c in range(9):',
+            '            d = board[r][c]',
+            '            if d == ".":',
+            '                empty.append((r, c))',
+            '            else:',
+            '                rows[r].add(d); cols[c].add(d); boxes[r // 3 * 3 + c // 3].add(d)',
+            '    def backtrack(k: int) -> bool:',
+            '        if k == len(empty):',
+            '            return True                         # every cell filled',
+            '        r, c = empty[k]',
+            '        b = r // 3 * 3 + c // 3',
+            '        for d in "123456789":',
+            '            if d in rows[r] or d in cols[c] or d in boxes[b]:',
+            '                continue                        # prune',
+            '            board[r][c] = d; rows[r].add(d); cols[c].add(d); boxes[b].add(d)',
+            '            if backtrack(k + 1):',
+            '                return True                     # stop at the first solution',
+            '            board[r][c] = "."; rows[r].remove(d); cols[c].remove(d); boxes[b].remove(d)',
+            '        return False',
+            '    backtrack(0)',
+          ],
+          [
+            'class Solution {',
+            '    bool row[9][9] = {}, col[9][9] = {}, box[9][9] = {};',
+            '    vector<pair<int, int>> empty;',
+            '    bool backtrack(vector<vector<char>>& b, int k) {',
+            '        if (k == (int)empty.size()) return true;',
+            '        auto [r, c] = empty[k];',
+            '        int bx = r / 3 * 3 + c / 3;',
+            '        for (int d = 0; d < 9; d++) {',
+            '            if (row[r][d] || col[c][d] || box[bx][d]) continue;    // prune',
+            '            row[r][d] = col[c][d] = box[bx][d] = true; b[r][c] = \'1\' + d;',
+            '            if (backtrack(b, k + 1)) return true;                 // first solution',
+            '            row[r][d] = col[c][d] = box[bx][d] = false; b[r][c] = \'.\';',
+            '        }',
+            '        return false;',
+            '    }',
+            'public:',
+            '    void solveSudoku(vector<vector<char>>& b) {',
+            '        for (int r = 0; r < 9; r++)',
+            '            for (int c = 0; c < 9; c++)',
+            '                if (b[r][c] == \'.\') empty.push_back({r, c});',
+            '                else { int d = b[r][c] - \'1\'; row[r][d] = col[c][d] = box[r / 3 * 3 + c / 3][d] = true; }',
+            '        backtrack(b, 0);',
+            '    }',
+            '};',
+          ],
+        ) +
+        '\n\nSpeed-up: always fill the empty cell with the **fewest** legal digits first (the “minimum remaining values” rule).',
+      callout: { kind: 'warn', text: 'When you only need one solution, return True up the stack. Otherwise the un-choose step erases the solved board on the way back.' },
+      scene: { problem: 'nqueens', n: 4 },
+    },
+    {
+      label: 'Template',
+      tag: 'technique',
+      title: 'The pruning template and its cost',
+      body:
+        'Every problem in this lesson follows one skeleton: if the state is complete, record it. Otherwise, for each possible move, **skip** it if it breaks a rule, apply it, recurse, then undo it exactly. The work depends on how many branches survive the pruning. Strong rules that are checked early make the difference between seconds and years.',
+      analogy: 'It’s the maze routine every time: step forward, look for walls, back up when blocked, and rub out your chalk mark when you leave.',
+      deeper:
+        pc(
+          [
+            'def backtrack(state, res):',
+            '    if is_goal(state):                      # CHANGE: goal test',
+            '        res.append(snapshot(state))         # copy the answer',
+            '        return                              # (return True to stop at one)',
+            '    for move in candidates(state):          # CHANGE: possible next moves',
+            '        if not is_valid(state, move):       # CHANGE: prune as EARLY as possible',
+            '            continue',
+            '        apply_move(state, move)             # choose',
+            '        backtrack(state, res)               # explore',
+            '        undo_move(state, move)              # un-choose: restore exactly',
+          ],
+          [
+            'void backtrack(State& state, vector<Answer>& res) {',
+            '    if (isGoal(state)) { res.push_back(snapshot(state)); return; }  // CHANGE',
+            '    for (auto& move : candidates(state)) {                         // CHANGE',
+            '        if (!isValid(state, move)) continue;                       // CHANGE: prune',
+            '        applyMove(state, move);                                    // choose',
+            '        backtrack(state, res);                                     // explore',
+            '        undoMove(state, move);                                     // un-choose',
+            '    }',
+            '}',
+          ],
+        ) +
+        '\n\n**Complexity:** (number of nodes visited) × (work per node). The worst-case bound is the size of the unpruned tree: b^d for branching factor b and depth d (N-Queens O(n!), Word Search O(mn · 3^L), Sudoku 9^(empty cells)). In practice pruning cuts this by orders of magnitude, but the worst-case bound is what you state in interviews, with a note that pruning makes it much faster in practice.',
+      scene: { problem: 'nqueens', n: 5 },
+    },
+    {
+      label: 'When & list',
+      tag: 'tradeoff',
+      title: 'When to use it, and problems to practise',
+      body:
+        'Use backtracking with pruning for puzzles and “place things under rules” problems: queens, sudoku, crosswords, word paths in grids, valid brackets, splitting a string into valid pieces. Clues: “all valid…”, “any arrangement that satisfies…”, small inputs, and rules you can check on a partly built answer. If only a count or a best value is needed, try DP first.',
+      analogy: 'If you could solve the puzzle with a pencil by trying, checking and erasing, backtracking is the computer version of that.',
+      deeper:
+        '**Recognition:** constraints that can be checked incrementally; a small search space (n ≤ 15, a 9 × 9 grid, short words); “return all valid configurations” or “does any exist”. **Not this pattern:** overlapping subproblems with numeric answers (use DP), shortest paths (use BFS), or very large n.\n\n**Problem ladder:**\n\n- **Generate Parentheses** (22): open/close counts.\n- **Word Search** (79): grid DFS with mark/unmark.\n- **Palindrome Partitioning** (131): cut only at palindromes.\n- **Restore IP Addresses** (93): 4 parts, each 0–255, no leading zeros.\n- **N-Queens / N-Queens II** (51, 52): column + diagonal sets.\n- **Partition to K Equal Sum Subsets** (698): sort descending, skip equal bucket states.\n- **Sudoku Solver** (37): return True at the first solution.\n- **Word Search II** (212): backtracking + a trie of all words.',
+      scene: { problem: 'permutations', n: 3 },
+    },
+    {
+      label: 'Recap',
+      tag: 'recap',
+      title: 'Recap',
+      body:
+        'Backtracking with pruning builds an answer one choice at a time and checks the rules after every choice, abandoning a branch as soon as it breaks one. Keep fast lookup sets for the constraints, undo every change exactly, and return early when one answer is enough. Worst-case time is exponential, but good pruning makes it fast in practice.',
+      deeper:
+        '- N-Queens: sets for `c`, `r − c`, `r + c`; O(n!) worst case; 4 → 2, 5 → 10, 8 → 92 solutions.\n- Generate Parentheses: `open < n`, `close < open`; output = Catalan number.\n- Word Search: mark `#`, recurse in 4 directions, restore; O(mn · 3^L).\n- Sudoku: row/col/box sets, return True to stop; 9^(empty) worst case.\n- Template: goal → record; for move: if invalid continue; apply; recurse; undo.\n- Space: O(depth) recursion + the constraint sets.',
+      scene: { problem: 'nqueens' },
+    },
+  ],
+  devNotes: [
+    'Write the validity check as a separate O(1) helper (sets or boolean arrays); interviewers watch for O(n) scans inside the loop.',
+    'When modifying shared state (a board, a set, a counter), the undo must mirror the do exactly, in reverse order.',
+    'For “find one” problems, return a boolean and stop when it is True; for “find all”, return nothing and append copies.',
+    'State complexity as the unpruned bound (O(n!), O(9^k)) and add that pruning makes it far smaller in practice.',
+    'In Python, recursion depth here is small (n rows, L letters, 81 cells), so the 1000-frame limit is not an issue.',
+  ],
+  interview: [
+    {
+      q: 'Palindrome Partitioning (LeetCode 131): split s into pieces that are all palindromes; return every way.',
+      a:
+        'Backtrack over cut positions. From index `start`, try every end: if `s[start:end]` is a palindrome, choose it, recurse from `end`, then un-choose. Non-palindromes are pruned immediately. The worst case (all the same letter) has 2ⁿ⁻¹ partitions, so O(n · 2ⁿ). Precomputing an `is_pal[i][j]` DP table makes each check O(1). For "aab": [a,a,b] and [aa,b].\n\n' +
+        pc(
+          [
+            'def partition(s: str) -> list[list[str]]:',
+            '    res, path = [], []',
+            '    def backtrack(start: int) -> None:',
+            '        if start == len(s):',
+            '            res.append(path[:])',
+            '            return',
+            '        for end in range(start + 1, len(s) + 1):',
+            '            piece = s[start:end]',
+            '            if piece != piece[::-1]:',
+            '                continue                  # prune: not a palindrome',
+            '            path.append(piece)',
+            '            backtrack(end)',
+            '            path.pop()',
+            '    backtrack(0)',
+            '    return res',
+          ],
+          [
+            'vector<vector<string>> partition(string s) {',
+            '    vector<vector<string>> res;',
+            '    vector<string> path;',
+            '    auto isPal = [&](int i, int j) { while (i < j) if (s[i++] != s[j--]) return false; return true; };',
+            '    function<void(int)> backtrack = [&](int start) {',
+            '        if (start == (int)s.size()) { res.push_back(path); return; }',
+            '        for (int end = start; end < (int)s.size(); end++) {',
+            '            if (!isPal(start, end)) continue;        // prune',
+            '            path.push_back(s.substr(start, end - start + 1));',
+            '            backtrack(end + 1);',
+            '            path.pop_back();',
+            '        }',
+            '    };',
+            '    backtrack(0);',
+            '    return res;',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'Partition to K Equal Sum Subsets (LeetCode 698). How do you make the backtracking fast enough?',
+      a:
+        'Target = sum / k (fail if it doesn’t divide). Place numbers one by one into k buckets. Three prunes matter: sort **descending** so big numbers fail early; skip a bucket that would overflow the target; and skip a bucket whose current sum equals one already tried at this step (they are interchangeable, which removes symmetric branches). Worst case O(kⁿ), but it is fast for n ≤ 16. For [4,3,2,3,5,2,1], k = 4: True.\n\n' +
+        pc(
+          [
+            'def can_partition_k(nums: list[int], k: int) -> bool:',
+            '    total = sum(nums)',
+            '    if total % k:',
+            '        return False',
+            '    target = total // k',
+            '    nums.sort(reverse=True)               # big numbers first: fail fast',
+            '    if nums[0] > target:',
+            '        return False',
+            '    buckets = [0] * k',
+            '    def backtrack(i: int) -> bool:',
+            '        if i == len(nums):',
+            '            return True                   # every bucket hit target exactly',
+            '        tried = set()',
+            '        for b in range(k):',
+            '            if buckets[b] + nums[i] > target or buckets[b] in tried:',
+            '                continue                  # prune: overflow or symmetric bucket',
+            '            tried.add(buckets[b])',
+            '            buckets[b] += nums[i]',
+            '            if backtrack(i + 1):',
+            '                return True',
+            '            buckets[b] -= nums[i]',
+            '        return False',
+            '    return backtrack(0)',
+          ],
+          [
+            'bool canPartitionKSubsets(vector<int>& nums, int k) {',
+            '    int total = accumulate(nums.begin(), nums.end(), 0);',
+            '    if (total % k) return false;',
+            '    int target = total / k;',
+            '    sort(nums.rbegin(), nums.rend());                 // descending',
+            '    if (nums[0] > target) return false;',
+            '    vector<int> buckets(k, 0);',
+            '    function<bool(int)> backtrack = [&](int i) {',
+            '        if (i == (int)nums.size()) return true;',
+            '        unordered_set<int> tried;',
+            '        for (int b = 0; b < k; b++) {',
+            '            if (buckets[b] + nums[i] > target || tried.count(buckets[b])) continue;',
+            '            tried.insert(buckets[b]);',
+            '            buckets[b] += nums[i];',
+            '            if (backtrack(i + 1)) return true;',
+            '            buckets[b] -= nums[i];',
+            '        }',
+            '        return false;',
+            '    };',
+            '    return backtrack(0);',
+            '}',
+          ],
+        ),
+    },
+    {
+      q: 'Word Search II (LeetCode 212): find all words from a list in a letter grid. Why not run Word Search once per word?',
+      a: 'Running Word Search for each of W words costs O(W · mn · 3^L), and words that share a prefix redo the same walk. Instead, insert all words into a **trie** (a prefix tree) and run one DFS from every cell, walking the trie alongside the grid. Prune the moment the current path is not a prefix of any word (no child for that letter). When you reach a trie node marked as a word end, record the word and clear the mark so it isn’t found twice; removing leaf nodes once they are used speeds things up further. Time is about O(mn · 4 · 3^(L−1)), independent of W.',
+    },
+    {
+      q: 'What is the time complexity of N-Queens, and why do we say O(n!)?',
+      a: 'With one queen per row and the column set, row r has at most n − r safe columns, so the tree has at most n · (n−1) · … · 1 = n! leaves. Each node does O(1) checks (plus O(n²) to copy a found board), so the bound is **O(n!)**. Diagonal pruning makes the real count much smaller (n = 8 visits about 2,000 nodes, not 40,320 leaves), but no polynomial algorithm is known for listing all solutions. Space is O(n) for the sets and the recursion, plus the output.',
+    },
+  ],
+  pitfalls: [
+    'Checking constraints only at the leaf, which throws away all the benefit of pruning.',
+    'Undoing state incompletely or in the wrong order (removing a column but not its diagonals), which corrupts later branches.',
+    'In a “find one” problem (Sudoku), not returning True upward, so the undo step erases the solution.',
+    'Forgetting to restore a grid cell marked as visited (`#`), which makes later searches miss valid paths.',
+  ],
+};
+
+/* ───────────────────────── Chapter ───────────────────────── */
+const chapter: Chapter = {
+  id: 'ds-backtrack',
+  num: 9,
+  title: 'Patterns: Recursion & Backtracking',
+  blurb: 'Think recursively, then explore every subset, combination and permutation with choose → explore → un-choose, pruning dead branches early.',
+  lessons: [recursionBasics, subsetsLesson, permutationsLesson, pruningLesson],
+  quiz: [
+    {
+      q: 'What is the space complexity of naive recursive `fib(n)`?',
+      options: ['O(n), the maximum depth of the call stack', 'O(2ⁿ), one frame per call', 'O(1), no extra arrays are used', 'O(log n)'],
+      answer: 0,
+      explain: 'Only the frames on the current path exist at once, and the deepest path is n calls long. The exponential number is the total number of calls (time), not the memory used.',
+    },
+    {
+      q: 'In Python, `res.append(path)` inside a backtracking function gives a result full of empty lists. Why?',
+      options: [
+        'append is not allowed inside nested functions',
+        'The recursion never reaches the base case',
+        'Every entry refers to the same list, which is emptied by the later pops',
+        'Lists cannot be stored inside lists',
+      ],
+      answer: 2,
+      explain: 'path is one list object that keeps changing. Append a copy (`path[:]`) so each answer is frozen at the moment it is recorded.',
+    },
+    {
+      q: 'In Combination Sum, each candidate may be reused any number of times. Which recursive call is correct after choosing candidates[i]?',
+      options: ['backtrack(i + 1, remain - candidates[i])', 'backtrack(i, remain - candidates[i])', 'backtrack(0, remain - candidates[i])', 'backtrack(start, remain)'],
+      answer: 1,
+      explain: 'Staying at index i allows the same number again, while never going back to earlier indices avoids duplicate orderings. i + 1 would forbid reuse; 0 would produce permutations of the same combination.',
+    },
+    {
+      q: 'How many subsets does [1,2,2] have once duplicates are removed (sort + skip `i > start and nums[i] == nums[i-1]`)?',
+      options: ['8', '4', '7', '6'],
+      answer: 3,
+      explain: 'The distinct subsets are [], [1], [2], [1,2], [2,2] and [1,2,2]: 6 in total, instead of the 2³ = 8 you would get with distinct values.',
+    },
+    {
+      q: '“Return all possible orderings of a list of 7 distinct tasks.” Which approach fits?',
+      options: [
+        'Permutations backtracking with a used[] array',
+        'Subsets with a start index',
+        'Binary search on the answer',
+        'Sort and merge intervals',
+      ],
+      answer: 0,
+      explain: 'Order matters, so every unused item may fill the next position: that is the permutation pattern (7! = 5,040 results). A start index would only produce combinations.',
+    },
+    {
+      q: 'In N-Queens, which pair of keys identifies the two diagonals through the square at (row r, column c)?',
+      options: ['r · c and r / c', 'r and c', 'r − c and r + c', 'r mod n and c mod n'],
+      answer: 2,
+      explain: 'Moving along a “\\” diagonal changes r and c together, so r − c stays fixed; along a “/” diagonal r + c stays fixed. Sets of these give O(1) attack checks.',
+    },
+    {
+      q: 'Your Sudoku solver finds a solution, but the board is empty again when the function returns. What is the most likely bug?',
+      options: [
+        'The base case is checked too early',
+        'The digit sets were not sorted',
+        'Recursion depth exceeded the limit',
+        'The recursive call’s True result is not returned, so the undo step runs and erases the board',
+      ],
+      answer: 3,
+      explain: 'For “find one” backtracking, `if backtrack(k + 1): return True` must stop each level before its un-choose line, otherwise every placed digit is removed on the way back up.',
+    },
+  ],
+  terms: {
+    DFS: { full: 'Depth-First Search', desc: 'Explore one branch as deep as possible before backing up; backtracking is DFS over a tree of choices.' },
+    LIFO: { full: 'Last In, First Out', desc: 'The rule of a stack: the newest item is removed first, like the call stack of a recursive function.' },
+  },
+};
+
+export default chapter;

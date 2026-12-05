@@ -1,0 +1,99 @@
+:root {
+  --bg: #f4efe4;
+  --bg-grid: #e6dfd0;
+  --surface: #fbf8f1;
+  --surface-2: #f1ebdd;
+  --border: #ddd4c2;
+  --border-strong: #c9bea8;
+  --ink: #23211c;
+  --ink-2: #57524a;
+  --ink-3: #8a8377;
+  --accent: #256f5c;
+  --accent-ink: #ffffff;
+  --accent-soft: #d9ebe2;
+
+  --req: #2f6fd6;
+  --req-soft: #dde8fb;
+  --res: #2f8f4e;
+  --res-soft: #dcf0e1;
+  --ctrl: #7a4fd1;
+  --ctrl-soft: #ebe2fb;
+  --data: #c27a12;
+  --data-soft: #f8ebd2;
+  --bad: #c93a3a;
+  --bad-soft: #f8dddd;
+  --ok: #148a83;
+  --ok-soft: #d4eeec;
+
+  --node-fill: #fffdf8;
+  --node-stroke: #3a362f;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 4px 14px rgba(60, 45, 20, 0.07);
+  --radius: 14px;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #131519;
+    --bg-grid: #1d2026;
+    --surface: #1a1d22;
+    --surface-2: #22262d;
+    --border: #2d323a;
+    --border-strong: #3c424c;
+    --ink: #ebe7df;
+    --ink-2: #b4ada1;
+    --ink-3: #7f796e;
+    --accent: #4fbf9f;
+    --accent-ink: #0d1f19;
+    --accent-soft: #1d3a31;
+    --req: #6aa1ff;
+    --req-soft: #1c2a45;
+    --res: #5cc97f;
+    --res-soft: #1a3324;
+    --ctrl: #a98bf5;
+    --ctrl-soft: #2b2342;
+    --data: #e6a948;
+    --data-soft: #3a2c15;
+    --bad: #f07070;
+    --bad-soft: #401f1f;
+    --ok: #4cc7bf;
+    --ok-soft: #173634;
+    --node-fill: #22262d;
+    --node-stroke: #c9c3b8;
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #131519;
+  --bg-grid: #1d2026;
+  --surface: #1a1d22;
+  --surface-2: #22262d;
+  --border: #2d323a;
+  --border-strong: #3c424c;
+  --ink: #ebe7df;
+  --ink-2: #b4ada1;
+  --ink-3: #7f796e;
+  --accent: #4fbf9f;
+  --accent-ink: #0d1f19;
+  --accent-soft: #1d3a31;
+  --req: #6aa1ff;
+  --req-soft: #1c2a45;
+  --res: #5cc97f;
+  --res-soft: #1a3324;
+  --ctrl: #a98bf5;
+  --ctrl-soft: #2b2342;
+  --data: #e6a948;
+  --data-soft: #3a2c15;
+  --bad: #f07070;
+  --bad-soft: #401f1f;
+  --ok: #4cc7bf;
+  --ok-soft: #173634;
+  --node-fill: #22262d;
+  --node-stroke: #c9c3b8;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
