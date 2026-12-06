@@ -30,7 +30,7 @@ export function Landing() {
           const done = lessons.filter((r) => p.done[r.lesson.id]).length;
           const last = p.last ? lessonById(p.last.lesson) : undefined;
           const resume = last && last.subject.id === s.id ? last : undefined;
-          const qs = s.chapters.reduce((a, c) => a + c.quiz.length, 0);
+          const qs = s.chapters.reduce((a, c) => a + c.quizCount, 0);
           const hv = heroVisuals[s.id];
           const first = lessons.find((r) => !p.done[r.lesson.id]) ?? lessons[0];
           return (

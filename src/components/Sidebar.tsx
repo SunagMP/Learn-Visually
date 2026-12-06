@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { lessonsOf, sp, type Subject } from '../content';
 import { useProgress } from '../engine/storage';
+import { SubjectSwitch } from './TopBar';
 
 export function Sidebar({ open, subject }: { open: boolean; subject: Subject }) {
   const p = useProgress();
@@ -20,6 +21,9 @@ export function Sidebar({ open, subject }: { open: boolean; subject: Subject }) 
 
   return (
     <nav className={'sidebar' + (open ? ' open' : '')} aria-label="Course">
+      <div className="side-mobile-subj">
+        <SubjectSwitch />
+      </div>
       <div className="side-subject">
         <span className="side-subject-ico" aria-hidden>
           {subject.icon}
@@ -78,7 +82,7 @@ export function Sidebar({ open, subject }: { open: boolean; subject: Subject }) 
                     </NavLink>
                   </li>
                 ))}
-                {c.quiz.length > 0 && (
+                {c.quizCount > 0 && (
                   <li>
                     <NavLink to={sp(subject.id, `quiz/${c.id}`)} className={({ isActive }) => 'quiz-link' + (isActive ? ' active' : '')}>
                       <span>✎</span> Chapter quiz

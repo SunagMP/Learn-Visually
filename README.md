@@ -43,4 +43,4 @@ Lessons are plain data, following the schema in `src/content/types.ts`:
 - SQL chapters: `src/content/sql/chXX-*.ts` (sample DB in `src/data/companyDb.ts`)
 - DSA chapters: `src/content/dsa/chXX-*.ts`
 
-Subjects are registered in `src/content/index.ts`. Visual primitives live in `src/viz/` (OS simulators are in `src/viz/OsWidgets.tsx`, DevOps ones in `src/viz/DevopsWidgets.tsx`), and the lesson player is `src/engine/LessonPlayer.tsx`.
+Subjects are registered in `src/content/index.ts`; each subject's chapter list lives in `src/content/subjects/<subject>.ts` and is loaded on demand (one chunk per subject). `npm run dev` / `npm run build` regenerate the small always-loaded outline (`src/content/outline.generated.json`) automatically; run `npm run gen` after adding a chapter or lesson. Visual primitives live in `src/viz/` (OS simulators are in `src/viz/OsWidgets.tsx`, DevOps ones in `src/viz/DevopsWidgets.tsx`), and the lesson player is `src/engine/LessonPlayer.tsx`.

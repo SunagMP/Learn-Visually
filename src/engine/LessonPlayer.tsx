@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { CustomScene, SequenceScene, StackScene, TopoScene } from '../content/types';
-import { siblingLesson, sp, type LessonRef } from '../content';
+import { siblingLesson, sp, type FullLessonRef } from '../content';
 import { Rich, Inline } from './Rich';
 import { markStep, useProgress } from './storage';
 import { ClockProvider } from './clock';
 import { Topology } from '../viz/Topology';
 import { Sequence } from '../viz/Sequence';
 import { Stack } from '../viz/Stack';
-import { Widget } from '../viz/Widgets';
+const Widget = lazy(() => import('../viz/Widgets').then((m) => ({ default: m.Widget })));
 
 const TAG_LABEL: Record<string, string> = {
   problem: 'Problem',
@@ -36,7 +36,7 @@ function loadSpeed() {
   }
 }
 
-export function LessonPlayer({ refd, step }: { refd: LessonRef; step: number }) {
+export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number }) {
   const { lesson, chapter, index, subject } = refd;
   const nav = useNavigate();
   const total = lesson.steps.length;
@@ -220,7 +220,7 @@ export function LessonPlayer({ refd, step }: { refd: LessonRef; step: number }) 
               title="Automatically go to the next step (A)"
               aria-pressed={autoNext}
             >
-              ⏭ Auto-next {autoNext ? 'on' : 'off'}
+              ⏭ Auto<span className="hide-sm">-next</span> {autoNext ? 'on' : 'off'}
             </button>
             {!playing && <span className="paused-pill">Paused</span>}
           </div>
@@ -229,7 +229,7 @@ export function LessonPlayer({ refd, step }: { refd: LessonRef; step: number }) 
               {v.type === 'topology' && <Topology visual={v} scene={s.scene as TopoScene} replayKey={replay + cur * 1000} />}
               {v.type === 'sequence' && <Sequence visual={v} scene={s.scene as SequenceScene} replayKey={replay} />}
               {v.type === 'stack' && <Stack visual={v} scene={s.scene as StackScene} />}
-              {v.type === 'custom' && <Widget key={replay} widget={v.widget} scene={widgetScene} />}
+              {v.type === 'custom' && <Suspense fallback={<div className="lesson-loading">Loading interactive…</div>}><Widget key={replay} widget={v.widget} scene={widgetScene} /></Suspense>}
             </ClockProvider>
           </div>
           <div className="stage-foot">
@@ -250,7 +250,7 @@ export function LessonPlayer({ refd, step }: { refd: LessonRef; step: number }) 
                 <span className="legend">
                   <i style={{ background: 'var(--bad)' }} /> error / loss
                 </span>
-                <span className="muted">· tap a device for details</span>
+                <span className="muted hide-sm">· tap a device for details</span>
               </>
             ) : (
               <span>{v.type === 'custom' ? 'Interactive: try the sliders and buttons' : 'Tap a layer for details'}</span>
@@ -350,7 +350,7 @@ export function LessonPlayer({ refd, step }: { refd: LessonRef; step: number }) 
         <div className="next-row">
           {prev ? (
             <Link className="btn ghost" to={sp(subject.id, `lesson/${prev.lesson.id}/1`)}>
-              ← {prev.lesson.title}
+              <span className="nr-dir">← Previous</span><span className="nr-title">{prev.lesson.title}</span>
             </Link>
           ) : (
             <span />
@@ -363,7 +363,7 @@ export function LessonPlayer({ refd, step }: { refd: LessonRef; step: number }) 
             )}
             {next && (
               <Link className="btn primary" to={sp(subject.id, `lesson/${next.lesson.id}/1`)}>
-                Next lesson: {next.lesson.title} →
+                <span className="nr-dir">Next lesson →</span><span className="nr-title">{next.lesson.title}</span>
               </Link>
             )}
           </div>

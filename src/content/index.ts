@@ -1,67 +1,65 @@
+import { useEffect, useState } from 'react';
 import type { Chapter, GlossEntry, Lesson } from './types';
 import { baseGlossary } from './glossary';
-// Networking
-import ch01 from './ch01-foundations';
-import ch02 from './ch02-layers';
-import ch03 from './ch03-link';
-import ch04 from './ch04-network';
-import ch05 from './ch05-transport';
-import ch06 from './ch06-application';
-import ch07 from './ch07-security';
-import ch08 from './ch08-together';
-import ch09 from './ch09-scale';
-import ch10 from './ch10-cloud';
-// Operating systems
-import os01 from './os/ch01-intro';
-import os02 from './os/ch02-processes';
-import os03 from './os/ch03-threads';
-import os04 from './os/ch04-scheduling';
-import os05 from './os/ch05-sync';
-import os06 from './os/ch06-memory';
-import os07 from './os/ch07-virtual-memory';
-import os08 from './os/ch08-files';
-import os09 from './os/ch09-io';
-import os10 from './os/ch10-virtualization';
-// DevOps & deployment
-import dv01 from './devops/ch01-big-picture';
-import dv02 from './devops/ch02-architecture';
-import dv03 from './devops/ch03-git';
-import dv04 from './devops/ch04-containers';
-import dv05 from './devops/ch05-ci';
-import dv06 from './devops/ch06-kubernetes';
-import dv07 from './devops/ch07-azure-aks';
-import dv08 from './devops/ch08-cd';
-import dv09 from './devops/ch09-production';
-import dv10 from './devops/ch10-observability-tools';
-import dv11 from './devops/ch11-scaling-tools';
-import dv12 from './devops/ch10-journey';
-// SQL
-import sq01 from './sql/ch01-basics';
-import sq02 from './sql/ch02-filtering';
-import sq03 from './sql/ch03-aggregation';
-import sq04 from './sql/ch04-joins';
-import sq05 from './sql/ch05-subqueries-ctes';
-import sq06 from './sql/ch06-window-functions';
-import sq07 from './sql/ch07-modify-design';
-import sq08 from './sql/ch08-indexes';
-import sq09 from './sql/ch09-transactions';
-import sq10 from './sql/ch10-interview';
-// DSA
-import ds01 from './dsa/ch01-foundations';
-import ds02 from './dsa/ch02-arrays-hashing';
-import ds03 from './dsa/ch03-lists-stacks-queues';
-import ds04 from './dsa/ch04-trees-heaps-graphs';
-import ds05 from './dsa/ch05-array-patterns';
-import ds06 from './dsa/ch06-hashing-patterns';
-import ds07 from './dsa/ch07-list-stack-patterns';
-import ds08 from './dsa/ch08-search-sort';
-import ds09 from './dsa/ch09-backtracking';
-import ds10 from './dsa/ch10-tree-patterns';
-import ds11 from './dsa/ch11-heap-greedy';
-import ds12 from './dsa/ch12-graph-patterns';
-import ds13 from './dsa/ch13-dynamic-programming';
-import ds14 from './dsa/ch14-advanced';
-import ds15 from './dsa/ch15-interview-playbook';
+import outlineData from './outline.generated.json';
+
+/** Light-weight course outline: always loaded (titles and counts only). */
+export interface OutlineLesson {
+  id: string;
+  title: string;
+  minutes: number;
+  level: Lesson['level'];
+  summary: string;
+}
+export interface OutlineChapter {
+  id: string;
+  num: number;
+  title: string;
+  blurb: string;
+  quizCount: number;
+  lessons: OutlineLesson[];
+}
+const outline = outlineData as unknown as Record<string, { chapters: OutlineChapter[]; terms: Record<string, GlossEntry> }>;
+
+/** Full lesson content: one lazy chunk per subject, fetched the first time it is needed. */
+const loaders: Record<string, () => Promise<{ default: Chapter[] }>> = {
+  networking: () => import('./subjects/networking'),
+  os: () => import('./subjects/os'),
+  devops: () => import('./subjects/devops'),
+  sql: () => import('./subjects/sql'),
+  dsa: () => import('./subjects/dsa'),
+};
+const loaded: Partial<Record<string, Chapter[]>> = {};
+const pending: Partial<Record<string, Promise<Chapter[]>>> = {};
+export function loadSubject(id: string): Promise<Chapter[]> {
+  if (loaded[id]) return Promise.resolve(loaded[id]!);
+  return (pending[id] ??= loaders[id]().then((m) => (loaded[id] = m.default)));
+}
+export const loadedSubject = (id: string) => loaded[id];
+/** Full chapters of one subject (null while its chunk downloads). */
+export function useSubjectContent(id: string | undefined): Chapter[] | null {
+  const [, force] = useState(0);
+  useEffect(() => {
+    let live = true;
+    if (id && !loaded[id]) loadSubject(id).then(() => live && force((n) => n + 1));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return id ? loaded[id] ?? null : null;
+}
+/** Full chapters of every subject (null until all chunks are in); for search and the glossary. */
+export function useAllContent(): Record<string, Chapter[]> | null {
+  const [, force] = useState(0);
+  useEffect(() => {
+    let live = true;
+    Promise.all(Object.keys(loaders).map(loadSubject)).then(() => live && force((n) => n + 1));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return Object.keys(loaders).every((k) => loaded[k]) ? (loaded as Record<string, Chapter[]>) : null;
+}
 
 
 export type SubjectId = 'networking' | 'os' | 'devops' | 'sql' | 'dsa';
@@ -74,7 +72,7 @@ export interface Subject {
   tagline: string;
   blurb: string;
   heroWord: string;
-  chapters: Chapter[];
+  chapters: OutlineChapter[];
 }
 
 export const subjects: Subject[] = [
@@ -86,7 +84,7 @@ export const subjects: Subject[] = [
     tagline: 'How messages travel from your device to anywhere in the world.',
     blurb: 'From “what is a network?” to TLS, BGP and Kubernetes. Packets, addresses, protocols and the Internet, one animated step at a time.',
     heroWord: 'networking',
-    chapters: [ch01, ch02, ch03, ch04, ch05, ch06, ch07, ch08, ch09, ch10],
+    chapters: outline.networking.chapters,
   },
   {
     id: 'os',
@@ -96,7 +94,7 @@ export const subjects: Subject[] = [
     tagline: 'How your computer juggles programs, memory, files and devices.',
     blurb: 'From “what does an OS do?” to scheduling, memory, deadlocks, file systems and containers, with simulators you can play with.',
     heroWord: 'operating systems',
-    chapters: [os01, os02, os03, os04, os05, os06, os07, os08, os09, os10],
+    chapters: outline.os.chapters,
   },
   {
     id: 'devops',
@@ -106,7 +104,7 @@ export const subjects: Subject[] = [
     tagline: 'How an app travels from your laptop to users on Azure AKS.',
     blurb: 'Follow one simple app (TaskBoard: React + Node API + PostgreSQL) through Git, Docker, CI/CD pipelines, Kubernetes and Azure AKS, as a monolith and as microservices.',
     heroWord: 'DevOps & deployment',
-    chapters: [dv01, dv02, dv03, dv04, dv05, dv06, dv07, dv08, dv09, dv10, dv11, dv12],
+    chapters: outline.devops.chapters,
   },
   {
     id: 'sql',
@@ -116,7 +114,7 @@ export const subjects: Subject[] = [
     tagline: 'Ask questions of data, from your first SELECT to window functions and transactions.',
     blurb: 'Learn SQL (PostgreSQL) on one small company database: queries, joins, window functions, indexes and transactions, then the classic interview problems. A real Postgres runs in your browser to practise on.',
     heroWord: 'SQL',
-    chapters: [sq01, sq02, sq03, sq04, sq05, sq06, sq07, sq08, sq09, sq10],
+    chapters: outline.sql.chapters,
   },
   {
     id: 'dsa',
@@ -126,7 +124,7 @@ export const subjects: Subject[] = [
     tagline: 'The patterns behind coding interviews: when to use which technique, and why.',
     blurb: 'Big-O, every core data structure, then pattern by pattern (two pointers, sliding window, binary search, backtracking, graphs, DP…) with step-by-step visuals and Python + C++ templates.',
     heroWord: 'DSA',
-    chapters: [ds01, ds02, ds03, ds04, ds05, ds06, ds07, ds08, ds09, ds10, ds11, ds12, ds13, ds14, ds15],
+    chapters: outline.dsa.chapters,
   },
 ];
 
@@ -138,7 +136,7 @@ export const subjectById = (id?: string) => subjects.find((s) => s.id === id);
  * (e.g. TLS = Transport Layer Security in Networking, Thread-Local Storage in OS).
  */
 export const glossaries = Object.fromEntries(
-  subjects.map((s) => [s.id, s.chapters.reduce((acc, c) => ({ ...acc, ...(c.terms ?? {}) }), { ...baseGlossary })]),
+  subjects.map((s) => [s.id, { ...baseGlossary, ...outline[s.id].terms }]),
 ) as Record<SubjectId, Record<string, GlossEntry>>;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
@@ -177,9 +175,15 @@ export const glossaryRows: GlossRow[] = (() => {
     });
 })();
 
-export interface LessonRef {
+/** A lesson with its full content (after the subject chunk has loaded). */
+export interface FullLessonRef extends Omit<LessonRef, 'lesson' | 'chapter'> {
   lesson: Lesson;
   chapter: Chapter;
+}
+
+export interface LessonRef {
+  lesson: OutlineLesson;
+  chapter: OutlineChapter;
   subject: Subject;
   /** index within chapter */
   index: number;
@@ -199,7 +203,7 @@ export const allLessons: LessonRef[] = subjects.flatMap((subject) => {
 export const lessonsOf = (subject: SubjectId) => allLessons.filter((r) => r.subject.id === subject);
 export const lessonById = (id: string) => allLessons.find((r) => r.lesson.id === id);
 /** next / previous lesson within the same subject */
-export const siblingLesson = (ref: LessonRef, delta: number) => lessonsOf(ref.subject.id)[ref.globalIndex + delta];
+export const siblingLesson = (ref: Pick<LessonRef, 'subject' | 'globalIndex'>, delta: number) => lessonsOf(ref.subject.id)[ref.globalIndex + delta];
 
 /** Build an in-app path for a subject. */
 export const sp = (subject: SubjectId, rest = '') => `/${subject}${rest ? '/' + rest.replace(/^\//, '') : ''}`;

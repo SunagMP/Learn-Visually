@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
-import { subjectById, subjects, type Subject } from '../content';
+import { subjectById, subjects, useSubjectContent, type Subject } from '../content';
 import { AddressTranslation, PageReplacement, RaceCondition, SchedulerSim } from '../viz/OsWidgets';
 import { DockerLayers, PipelineRun, RolloutSim, ScalingSim } from '../viz/DevopsWidgets';
 import { MetricsDashboard } from '../viz/MetricsDashboard';
@@ -213,13 +213,14 @@ function MixedDrill({ subject }: { subject: Subject }) {
   const p = useProgress();
   const [onlyDone, setOnlyDone] = useState(false);
   const [seed, setSeed] = useState(0);
+  const full = useSubjectContent(subject.id);
   const qs = useMemo<MCQ[]>(() => {
-    const pool = subject.chapters
+    const pool = (full ?? [])
       .filter((c) => !onlyDone || c.lessons.some((l) => p.done[l.id]))
       .flatMap((c) => c.quiz);
     return shuffle(pool).slice(0, 10);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seed, onlyDone, subject]);
+  }, [seed, onlyDone, subject, full]);
   return (
     <div>
       <div className="widget-row" style={{ marginBottom: 10 }}>

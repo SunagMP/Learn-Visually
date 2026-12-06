@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { TopBar } from './components/TopBar';
 import { Sidebar } from './components/Sidebar';
+import { BottomNav } from './components/BottomNav';
 import { SearchPalette } from './components/SearchPalette';
 import { Landing } from './pages/Landing';
 import { Home } from './pages/Home';
 import { QuizPage } from './pages/QuizPage';
-import { Practice } from './pages/Practice';
+const Practice = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Practice })));
 import { Cheatsheets } from './pages/Cheatsheets';
 import { GlossaryPage } from './pages/GlossaryPage';
-import { lessonById, sp, subjectById } from './content';
+import { lessonById, sp, subjectById, useSubjectContent, type FullLessonRef } from './content';
 import { LessonPlayer } from './engine/LessonPlayer';
 import { useCurrentSubject } from './engine/subject';
 import { GlossarySubject } from './engine/Rich';
@@ -19,9 +20,14 @@ function LessonRoute() {
   const ref = lessonById(id);
   if (!ref) return <Navigate to={subjectById(subject) ? `/${subject}` : '/'} replace />;
   if (ref.subject.id !== subject) return <Navigate to={sp(ref.subject.id, `lesson/${id}/${step}`)} replace />;
+  const chapters = useSubjectContent(ref.subject.id);
+  const chapter = chapters?.find((c) => c.id === ref.chapter.id);
+  const lesson = chapter?.lessons.find((l) => l.id === id);
+  if (!chapter || !lesson) return <div className="card lesson-loading" role="status">Loading lesson…</div>;
   const n = Math.max(1, parseInt(step, 10) || 1);
-  if (n > ref.lesson.steps.length) return <Navigate to={sp(ref.subject.id, `lesson/${id}/${ref.lesson.steps.length}`)} replace />;
-  return <LessonPlayer key={id} refd={ref} step={n - 1} />;
+  if (n > lesson.steps.length) return <Navigate to={sp(ref.subject.id, `lesson/${id}/${lesson.steps.length}`)} replace />;
+  const full: FullLessonRef = { ...ref, lesson, chapter };
+  return <LessonPlayer key={id} refd={full} step={n - 1} />;
 }
 
 /** Old links without a subject prefix (/lesson/x, /quiz/y …) still work. */
@@ -94,12 +100,13 @@ export default function App() {
             <Route path="/:subject" element={<SubjectGate><Home /></SubjectGate>} />
             <Route path="/:subject/lesson/:id/:step?" element={<SubjectGate><LessonRoute /></SubjectGate>} />
             <Route path="/:subject/quiz/:chapter" element={<SubjectGate><QuizPage /></SubjectGate>} />
-            <Route path="/:subject/practice" element={<SubjectGate><Practice /></SubjectGate>} />
+            <Route path="/:subject/practice" element={<SubjectGate><Suspense fallback={<div className="card lesson-loading">Loading…</div>}><Practice /></Suspense></SubjectGate>} />
             <Route path="/:subject/cheatsheets" element={<SubjectGate><Cheatsheets /></SubjectGate>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
       </div>
+      {!isLanding && <BottomNav subject={subject} onMenu={() => setNavOpen((o) => !o)} />}
       {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
     </div>
     </GlossarySubject.Provider>

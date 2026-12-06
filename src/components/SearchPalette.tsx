@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { allLessons, glossaryRows, sp, subjects, subjectById } from '../content';
+import { useAllContent, allLessons, glossaryRows, sp, subjects, subjectById } from '../content';
 
 interface Item {
   kind: string;
@@ -32,6 +32,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
 
+  const all = useAllContent();
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     for (const r of allLessons) {
@@ -41,9 +42,10 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
         title: l.title,
         sub: l.summary,
         to: sp(r.subject.id, `lesson/${l.id}/1`),
-        hay: [l.title, l.summary, ...l.learn].join(' ').toLowerCase(),
+        hay: [l.title, l.summary].join(' ').toLowerCase(),
       });
-      l.steps.forEach((s, i) =>
+      const full = all?.[r.subject.id]?.find((c) => c.id === r.chapter.id)?.lessons.find((x) => x.id === l.id);
+      full?.steps.forEach((s, i) =>
         out.push({
           kind: `${r.subject.short} step · ${l.title}`,
           title: s.title,
@@ -65,12 +67,12 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
     for (const subj of subjects) {
       out.push({ kind: 'Subject', title: `${subj.icon} ${subj.title}`, sub: subj.tagline, to: sp(subj.id), hay: `${subj.title} ${subj.short} ${subj.tagline}`.toLowerCase() });
       for (const c of subj.chapters)
-        if (c.quiz.length) out.push({ kind: `${subj.short} quiz`, title: `Chapter ${c.num} quiz: ${c.title}`, sub: `${c.quiz.length} questions`, to: sp(subj.id, `quiz/${c.id}`), hay: `quiz test mcq ${c.title}`.toLowerCase() });
+        if (c.quizCount) out.push({ kind: `${subj.short} quiz`, title: `Chapter ${c.num} quiz: ${c.title}`, sub: `${c.quizCount} questions`, to: sp(subj.id, `quiz/${c.id}`), hay: `quiz test mcq ${c.title}`.toLowerCase() });
       out.push({ kind: 'Page', title: `${subj.short} practice`, sub: 'Simulators, calculators and a mixed quiz drill', to: sp(subj.id, 'practice'), hay: `practice drill simulator calculator ${subj.short}`.toLowerCase() });
       out.push({ kind: 'Page', title: `${subj.short} cheatsheets`, sub: 'Quick-reference tables and commands', to: sp(subj.id, 'cheatsheets'), hay: `cheatsheet reference commands ${subj.short}`.toLowerCase() });
     }
     return out;
-  }, []);
+  }, [all]);
 
   const results = useMemo(() => {
     if (!q.trim()) return items.filter((i) => i.kind === 'Subject' || i.kind.includes('lesson')).slice(0, 10);

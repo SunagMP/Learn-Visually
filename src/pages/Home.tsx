@@ -16,7 +16,7 @@ export function Home() {
   const last = p.last ? lessonById(p.last.lesson) : undefined;
   const resume = last && last.subject.id === subject.id ? last : undefined;
   const firstUndone = lessons.find((r) => !p.done[r.lesson.id]) ?? lessons[0];
-  const qCount = chapters.reduce((a, c) => a + c.quiz.length, 0);
+  const qCount = chapters.reduce((a, c) => a + c.quizCount, 0);
   const hv = heroVisuals[subject.id];
   const other = subjects.find((s) => s.id !== subject.id)!;
 
@@ -124,9 +124,9 @@ export function Home() {
                   </li>
                 ))}
               </ol>
-              {c.quiz.length > 0 && (
+              {c.quizCount > 0 && (
                 <Link to={sp(subject.id, `quiz/${c.id}`)} style={{ fontSize: 13, fontWeight: 600, color: 'var(--ctrl)' }}>
-                  ✎ Take the {c.quiz.length}-question quiz
+                  ✎ Take the {c.quizCount}-question quiz
                 </Link>
               )}
             </div>

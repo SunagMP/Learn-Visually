@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { allLessons, glossaryRows, sp, subjectById, subjects, type SubjectId } from '../content';
+import { useAllContent, allLessons, glossaryRows, sp, subjectById, subjects, type SubjectId } from '../content';
 
 const esc = (k: string) => k.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
@@ -10,9 +10,12 @@ export function GlossaryPage() {
   const [only, setOnly] = useState<'all' | SubjectId>('all');
 
   // first lesson (per subject) that mentions each term
+  const all = useAllContent();
   const firstUse = useMemo(() => {
-    const text = new Map(allLessons.map((r) => [r, r.lesson.title + ' ' + r.lesson.steps.map((s) => `${s.title} ${s.body} ${s.deeper ?? ''}`).join(' ')]));
     const m: Record<string, Partial<Record<SubjectId, { id: string; title: string }>>> = {};
+    if (!all) return m;
+    const fullOf = (r: (typeof allLessons)[number]) => all[r.subject.id]?.find((c) => c.id === r.chapter.id)?.lessons.find((l) => l.id === r.lesson.id);
+    const text = new Map(allLessons.map((r) => [r, r.lesson.title + ' ' + (fullOf(r)?.steps ?? []).map((s) => `${s.title} ${s.body} ${s.deeper ?? ''}`).join(' ')]));
     for (const row of glossaryRows) {
       const re = new RegExp(`(?<![A-Za-z0-9])${esc(row.key)}(?![A-Za-z0-9])`);
       const hits: Partial<Record<SubjectId, { id: string; title: string }>> = {};
@@ -23,7 +26,7 @@ export function GlossaryPage() {
       m[row.key] = hits;
     }
     return m;
-  }, []);
+  }, [all]);
 
   const s = q.trim().toLowerCase();
   const list = glossaryRows
