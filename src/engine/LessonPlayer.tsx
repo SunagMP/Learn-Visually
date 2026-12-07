@@ -1,14 +1,20 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { CustomScene, SequenceScene, StackScene, TopoScene } from '../content/types';
 import { siblingLesson, sp, type FullLessonRef } from '../content';
 import { Rich, Inline } from './Rich';
 import { markStep, useProgress } from './storage';
+import { useScenarios } from '../content/interview';
+import { ScenarioCard } from '../components/ScenarioCard';
+import { usePracticed } from './practiced';
+import { SqlLadder } from '../components/SqlLadder';
+import { useSqlGoals } from '../content/sql/useGoals';
 import { ClockProvider } from './clock';
 import { Topology } from '../viz/Topology';
 import { Sequence } from '../viz/Sequence';
 import { Stack } from '../viz/Stack';
+import { CanvasFrame } from '../viz/CanvasFrame';
 const Widget = lazy(() => import('../viz/Widgets').then((m) => ({ default: m.Widget })));
 
 const TAG_LABEL: Record<string, string> = {
@@ -46,8 +52,13 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeedState] = useState(loadSpeed);
   const [autoNext, setAutoNext] = useState(false);
-  const [tab, setTab] = useState<'dev' | 'interview' | 'pitfalls'>('dev');
+  const [tab, setTab] = useState<'dev' | 'interview' | 'scenarios' | 'pitfalls'>('dev');
+  const allScenarios = useScenarios(subject.id);
+  const chapterScenarios = useMemo(() => (allScenarios ?? []).filter((x) => x.chapter === chapter.id), [allScenarios, chapter.id]);
+  const [practiced, togglePracticed] = usePracticed();
   const progress = useProgress();
+  const trackerRef = useRef<HTMLDivElement>(null);
+  const goals = useSqlGoals(lesson.visual.type === 'custom' && lesson.visual.widget === 'SqlPlayground');
   const maxSeen = Math.max(progress.steps[lesson.id] ?? -1, cur);
 
   const setSpeed = useCallback((v: number) => {
@@ -70,6 +81,13 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
     },
     [nav, lesson.id, total, subject.id],
   );
+
+  // keep the current step centred in the step tracker (matters when it scrolls sideways on phones)
+  useEffect(() => {
+    const row = trackerRef.current;
+    const el = row?.children[cur] as HTMLElement | undefined;
+    if (row && el) row.scrollTo({ left: el.offsetLeft - row.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' });
+  }, [cur]);
 
   useEffect(() => {
     markStep(lesson.id, cur, total);
@@ -122,8 +140,9 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
       .slice(0, cur)
       .map((st) => (st.scene as CustomScene | undefined)?.sql)
       .filter((q): q is string => typeof q === 'string');
-    return { ...sc, history };
-  }, [lesson, cur, s.scene]);
+    const goal = goals[`${lesson.id}#${cur + 1}`] ?? (typeof sc.sql === 'string' ? `Run this query and see what it returns: ${s.title.replace(/[*`]/g, '')}.` : '');
+    return { ...sc, history, goal };
+  }, [lesson, cur, s.scene, s.title, goals]);
 
   // checklist ticks follow where you are in the lesson right now
   const learnTicked = (i: number) => cur >= Math.floor(((i + 1) / lesson.learn.length) * (total - 1));
@@ -137,7 +156,10 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
   const nextBtn =
     cur < total - 1 ? (
       <button className="btn primary" onClick={() => go(cur + 1)}>
-        <span className="nav-txt">Next: {lesson.steps[cur + 1].label}</span>
+        <span className="nav-txt">
+          Next<span className="nav-step-lbl">: {lesson.steps[cur + 1].label}</span>
+          <span className="nav-step-num"> · step {cur + 2}</span>
+        </span>
         <span>→</span>
       </button>
     ) : lastInChapter && chapter.quiz.length ? (
@@ -224,12 +246,20 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
             </button>
             {!playing && <span className="paused-pill">Paused</span>}
           </div>
-          <div className="stage-canvas">
+          <div className={'stage-canvas' + (v.type !== 'custom' ? ' has-cv' : '')}>
             <ClockProvider playing={playing} speed={speed} resetKey={`${lesson.id}:${cur}:${replay}`} onRestart={() => setPlaying(true)}>
-              {v.type === 'topology' && <Topology visual={v} scene={s.scene as TopoScene} replayKey={replay + cur * 1000} />}
-              {v.type === 'sequence' && <Sequence visual={v} scene={s.scene as SequenceScene} replayKey={replay} />}
-              {v.type === 'stack' && <Stack visual={v} scene={s.scene as StackScene} />}
-              {v.type === 'custom' && <Suspense fallback={<div className="lesson-loading">Loading interactive…</div>}><Widget key={replay} widget={v.widget} scene={widgetScene} /></Suspense>}
+              {v.type === 'custom' ? (
+                <Suspense fallback={<div className="lesson-loading">Loading interactive…</div>}><Widget key={replay} widget={v.widget} scene={widgetScene} /></Suspense>
+              ) : (
+                <CanvasFrame
+                  hasLabels={v.type === 'topology'}
+                  stepNav={{ index: cur, total, title: s.title.replace(/[*`]/g, ''), onPrev: () => go(cur - 1), onNext: () => go(cur + 1) }}
+                >
+                  {v.type === 'topology' && <Topology visual={v} scene={s.scene as TopoScene} replayKey={replay + cur * 1000} />}
+                  {v.type === 'sequence' && <Sequence visual={v} scene={s.scene as SequenceScene} replayKey={replay} />}
+                  {v.type === 'stack' && <Stack visual={v} scene={s.scene as StackScene} />}
+                </CanvasFrame>
+              )}
             </ClockProvider>
           </div>
           <div className="stage-foot">
@@ -258,6 +288,8 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
           </div>
         </div>
 
+        {subject.id === 'sql' && <SqlLadder chapterId={chapter.id} />}
+
         <div className="card tracker">
           <div className="tracker-top">
             <span>IN THIS LESSON</span>
@@ -265,7 +297,7 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
               Step {cur + 1} of {total}
             </span>
           </div>
-          <div className="tracker-row">
+          <div className="tracker-row" ref={trackerRef}>
             {lesson.steps.map((st, i) => (
               <button
                 key={i}
@@ -306,6 +338,11 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
             <button className={'tab' + (tab === 'interview' ? ' active' : '')} onClick={() => setTab('interview')} role="tab">
               Interview Q&amp;A
             </button>
+            {chapterScenarios.length > 0 && (
+              <button className={'tab' + (tab === 'scenarios' ? ' active' : '')} onClick={() => setTab('scenarios')} role="tab">
+                Scenarios ({chapterScenarios.length})
+              </button>
+            )}
             <button className={'tab' + (tab === 'pitfalls' ? ' active' : '')} onClick={() => setTab('pitfalls')} role="tab">
               Pitfalls
             </button>
@@ -333,6 +370,16 @@ export function LessonPlayer({ refd, step }: { refd: FullLessonRef; step: number
                 </div>
               </details>
             ))}
+          {tab === 'scenarios' && (
+            <div className="iv-in-lesson">
+              <p className="muted" style={{ fontSize: 13, margin: '10px 0' }}>
+                Interview-style situations for this chapter. <Link to={sp(subject.id, 'interview')}>See all interview prep →</Link>
+              </p>
+              {chapterScenarios.map((x) => (
+                <ScenarioCard key={x.id} s={x} practiced={!!practiced[x.id]} onToggle={() => togglePracticed(x.id)} />
+              ))}
+            </div>
+          )}
           {tab === 'pitfalls' && (
             <ul className="bul">
               {lesson.pitfalls.map((d, i) => (

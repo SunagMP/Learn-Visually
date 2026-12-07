@@ -8,6 +8,7 @@ import { Landing } from './pages/Landing';
 import { Home } from './pages/Home';
 import { QuizPage } from './pages/QuizPage';
 const Practice = lazy(() => import('./pages/Practice').then((m) => ({ default: m.Practice })));
+const Interview = lazy(() => import('./pages/Interview').then((m) => ({ default: m.Interview })));
 import { Cheatsheets } from './pages/Cheatsheets';
 import { GlossaryPage } from './pages/GlossaryPage';
 import { lessonById, sp, subjectById, useSubjectContent, type FullLessonRef } from './content';
@@ -38,7 +39,7 @@ function LegacyLesson() {
 }
 function LegacyQuiz() {
   const { chapter = '' } = useParams();
-  return <Navigate to={sp(chapter.startsWith('os-') ? 'os' : chapter.startsWith('dv-') ? 'devops' : chapter.startsWith('sq-') ? 'sql' : chapter.startsWith('ds-') ? 'dsa' : 'networking', `quiz/${chapter}`)} replace />;
+  return <Navigate to={sp(chapter.startsWith('os-') ? 'os' : chapter.startsWith('dv-') ? 'devops' : chapter.startsWith('sq-') ? 'sql' : chapter.startsWith('ds-') ? 'dsa' : chapter.startsWith('sd-') ? 'sysdesign' : 'networking', `quiz/${chapter}`)} replace />;
 }
 
 function SubjectGate({ children }: { children: JSX.Element }) {
@@ -101,12 +102,13 @@ export default function App() {
             <Route path="/:subject/lesson/:id/:step?" element={<SubjectGate><LessonRoute /></SubjectGate>} />
             <Route path="/:subject/quiz/:chapter" element={<SubjectGate><QuizPage /></SubjectGate>} />
             <Route path="/:subject/practice" element={<SubjectGate><Suspense fallback={<div className="card lesson-loading">Loading…</div>}><Practice /></Suspense></SubjectGate>} />
+            <Route path="/:subject/interview" element={<SubjectGate><Suspense fallback={<div className="card lesson-loading">Loading…</div>}><Interview /></Suspense></SubjectGate>} />
             <Route path="/:subject/cheatsheets" element={<SubjectGate><Cheatsheets /></SubjectGate>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
       </div>
-      {!isLanding && <BottomNav subject={subject} onMenu={() => setNavOpen((o) => !o)} />}
+      <BottomNav subject={subject} onMenu={() => setNavOpen((o) => !o)} />
       {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
     </div>
     </GlossarySubject.Provider>

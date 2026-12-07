@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const ids = ['networking', 'os', 'devops', 'sql', 'dsa'];
+const ids = ['networking', 'os', 'devops', 'sql', 'dsa', 'sysdesign'];
 const dir = mkdtempSync(join(tmpdir(), 'outline-'));
 const entry = join(dir, 'entry.ts');
 const root = resolve('src/content/subjects').split(String.fromCharCode(92)).join('/');

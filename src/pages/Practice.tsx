@@ -10,6 +10,7 @@ import { JoinViz, SqlExecOrder, WindowViz } from '../viz/SqlWidgets';
 import { ArrayPointers, BigOChart, SortViz } from '../viz/DsaWidgetsA';
 import { DPTable, GraphViz } from '../viz/DsaWidgetsB';
 import { PatternFinder } from './PatternFinder';
+import { CapacityCalc } from './CapacityCalc';
 import { ClockProvider } from '../engine/clock';
 import type { MCQ, Tone } from '../content/types';
 import { Quiz } from '../engine/Quiz';
@@ -341,6 +342,10 @@ const NET_TABS: [string, string][] = [
   ['packet', 'Build the packet'],
   ['ports', 'Port flashcards'],
 ];
+const SD_TABS: [string, string][] = [
+  ['drill', 'Mixed MCQ drill'],
+  ['capacity', 'Capacity estimator'],
+];
 const OS_TABS: [string, string][] = [
   ['drill', 'Mixed MCQ drill'],
   ['sched', 'CPU scheduler'],
@@ -481,7 +486,8 @@ export function Practice() {
   const isNet = subject.id === 'networking';
   const isSql = subject.id === 'sql';
   const isDsa = subject.id === 'dsa';
-  const tabs = isOs ? OS_TABS : isDv ? DV_TABS : isSql ? SQL_TABS : isDsa ? DSA_TABS : NET_TABS;
+  const isSd = subject.id === 'sysdesign';
+  const tabs = isSd ? SD_TABS : isOs ? OS_TABS : isDv ? DV_TABS : isSql ? SQL_TABS : isDsa ? DSA_TABS : NET_TABS;
   const firstTab = tabs[0][0];
   const [tab, setTab] = useState(firstTab);
   useEffect(() => setTab(firstTab), [subject.id, firstTab]);
@@ -493,7 +499,9 @@ export function Practice() {
         </div>
         <h1>Practice</h1>
         <p>
-          {isOs
+          {isSd
+            ? 'Test yourself with a random drill across all chapters, and practise the back-of-the-envelope arithmetic every design interview starts with.'
+            : isOs
             ? 'Play with the ideas: a CPU scheduler, page replacement, address translation, a race condition and a chmod calculator, plus a random quiz drill.'
             : isSql
               ? 'Practise on a real PostgreSQL running in your browser: 24 interview exercises that check your answer, a free playground, and visualisers for joins, window functions and execution order.'
@@ -606,6 +614,7 @@ export function Practice() {
           <BigOChart scene={{}} />
         </Sim>
       )}
+      {isSd && tab === 'capacity' && <CapacityCalc />}
       {isNet && tab === 'subnet' && (
         <div className="card">
           <SubnetCalc scene={{ ip: '172.16.45.130', prefix: 26 }} />

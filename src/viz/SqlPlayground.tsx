@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import type { CustomScene } from '../content/types';
 import { COMPANY_SCHEMA_SQL, COMPANY_TABLES } from '../data/companyDb';
 import { SQL_EXERCISES } from '../data/sqlExercises';
+import { SchemaDiagram, tablesInSql } from './SchemaDiagram';
 
 /* ══════════════════════ PGlite singleton ══════════════════════ */
 /** The subset of the PGlite API we use (keeps this file typed without importing PGlite eagerly). */
@@ -246,7 +247,19 @@ function ErrorBox({ msg }: { msg: string }) {
   );
 }
 
-function SchemaPanel() {
+function SchemaPanel({ used }: { used?: string[] }) {
+  return (
+    <>
+      <details className="sqlpg-schema" open={!!used && used.length > 0}>
+        <summary>Schema design (ER diagram){used && used.length > 0 ? ` · this query uses ${used.join(', ')}` : ''}</summary>
+        <SchemaDiagram used={used} />
+      </details>
+      <TableList />
+    </>
+  );
+}
+
+function TableList() {
   return (
     <details className="sqlpg-schema">
       <summary>Schema · {COMPANY_TABLES.length} tables</summary>
@@ -307,6 +320,7 @@ export function SqlPlayground({ scene }: { scene: CustomScene }) {
   const autoRun = typeof scene.autoRun === 'boolean' ? scene.autoRun : true;
   const height = typeof scene.height === 'number' ? scene.height : 150;
 
+  const goal = typeof scene.goal === 'string' ? scene.goal : '';
   const [text, setText] = useState(sceneSql);
   const [res, setRes] = useState<SqlResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -363,6 +377,22 @@ export function SqlPlayground({ scene }: { scene: CustomScene }) {
     if (autoRun) void run(sceneSql);
   }, [sceneSql, autoRun, run]);
 
+  // "Load in editor" buttons elsewhere on the page (practice ladders) send their SQL here
+  useEffect(() => {
+    const on = (e: Event) => {
+      const q = (e as CustomEvent<{ sql: string; run?: boolean }>).detail?.sql;
+      if (typeof q !== 'string') return;
+      setText(q);
+      setErr(null);
+      setRes(null);
+      if ((e as CustomEvent<{ run?: boolean }>).detail?.run !== false) void run(q);
+    };
+    window.addEventListener('sql:load', on);
+    return () => window.removeEventListener('sql:load', on);
+  }, [run]);
+
+  const used = useMemo(() => tablesInSql(text), [text]);
+
   const reset = async () => {
     setBusy(true);
     try {
@@ -378,6 +408,19 @@ export function SqlPlayground({ scene }: { scene: CustomScene }) {
 
   return (
     <div className="widget sqlpg">
+      {goal && (
+        <div className="sqlpg-goal">
+          <b>What we are going to find</b>
+          <span>{goal}</span>
+          {used.length > 0 && (
+            <small>
+              Tables used: {used.map((t) => (
+                <code key={t}>{t}</code>
+              ))}
+            </small>
+          )}
+        </div>
+      )}
       <textarea
         className="sqlpg-editor"
         style={{ height }}
@@ -425,7 +468,7 @@ export function SqlPlayground({ scene }: { scene: CustomScene }) {
         )}
         {flash && <div className="sqlpg-meta">{flash}</div>}
       </div>
-      <SchemaPanel />
+      <SchemaPanel used={used} />
     </div>
   );
 }

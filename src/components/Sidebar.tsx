@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { lessonsOf, sp, type Subject } from '../content';
-import { useProgress } from '../engine/storage';
+import { markChapter, useProgress } from '../engine/storage';
 import { SubjectSwitch } from './TopBar';
 
 export function Sidebar({ open, subject }: { open: boolean; subject: Subject }) {
@@ -39,6 +39,9 @@ export function Sidebar({ open, subject }: { open: boolean; subject: Subject }) 
       <div className="side-links">
         <NavLink to={sp(subject.id, 'practice')} className={link}>
           ◎ Practice
+        </NavLink>
+        <NavLink to={sp(subject.id, 'interview')} className={link}>
+          ❓ Interview prep
         </NavLink>
         <NavLink to={sp(subject.id, 'cheatsheets')} className={link}>
           ▤ Cheatsheets
@@ -82,6 +85,17 @@ export function Sidebar({ open, subject }: { open: boolean; subject: Subject }) 
                     </NavLink>
                   </li>
                 ))}
+                {c.lessons.length > 0 && (
+                  <li>
+                    <button
+                      className={'chap-finish' + (d === c.lessons.length ? ' on' : '')}
+                      onClick={() => markChapter(c.lessons.map((l) => l.id), d !== c.lessons.length)}
+                      title={d === c.lessons.length ? 'Mark these lessons as not done' : 'Mark every lesson in this chapter as done'}
+                    >
+                      {d === c.lessons.length ? '✓ Chapter finished · undo' : '✓ Mark chapter as finished'}
+                    </button>
+                  </li>
+                )}
                 {c.quizCount > 0 && (
                   <li>
                     <NavLink to={sp(subject.id, `quiz/${c.id}`)} className={({ isActive }) => 'quiz-link' + (isActive ? ' active' : '')}>

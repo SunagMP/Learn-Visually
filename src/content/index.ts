@@ -28,6 +28,7 @@ const loaders: Record<string, () => Promise<{ default: Chapter[] }>> = {
   devops: () => import('./subjects/devops'),
   sql: () => import('./subjects/sql'),
   dsa: () => import('./subjects/dsa'),
+  sysdesign: () => import('./subjects/sysdesign'),
 };
 const loaded: Partial<Record<string, Chapter[]>> = {};
 const pending: Partial<Record<string, Promise<Chapter[]>>> = {};
@@ -62,7 +63,7 @@ export function useAllContent(): Record<string, Chapter[]> | null {
 }
 
 
-export type SubjectId = 'networking' | 'os' | 'devops' | 'sql' | 'dsa';
+export type SubjectId = 'networking' | 'os' | 'devops' | 'sql' | 'dsa' | 'sysdesign';
 
 export interface Subject {
   id: SubjectId;
@@ -125,6 +126,16 @@ export const subjects: Subject[] = [
     blurb: 'Big-O, every core data structure, then pattern by pattern (two pointers, sliding window, binary search, backtracking, graphs, DP…) with step-by-step visuals and Python + C++ templates.',
     heroWord: 'DSA',
     chapters: outline.dsa.chapters,
+  },
+  {
+    id: 'sysdesign',
+    title: 'System Design',
+    short: 'System Design',
+    icon: '🏗️',
+    tagline: 'How to design systems that serve millions of users, and explain your choices.',
+    blurb: 'From requirements and back-of-the-envelope math to load balancers, databases, caches, queues, consensus and full case studies (URL shortener, news feed, chat, video). Real-world examples and interview-style scenarios in every chapter.',
+    heroWord: 'system design',
+    chapters: outline.sysdesign.chapters,
   },
 ];
 

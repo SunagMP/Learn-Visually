@@ -52,6 +52,17 @@ export function markStep(lesson: string, step: number, total: number) {
     last: { lesson, step },
   });
 }
+/** "Finished": mark every lesson of a chapter as done (or undo it). */
+export function markChapter(lessonIds: string[], done: boolean) {
+  const nextDone = { ...state.done };
+  for (const id of lessonIds) {
+    if (done) nextDone[id] = true;
+    else delete nextDone[id];
+  }
+  const steps = { ...state.steps };
+  if (!done) for (const id of lessonIds) delete steps[id];
+  save({ ...state, done: nextDone, steps });
+}
 export function saveQuiz(chapter: string, score: number) {
   const best = Math.max(score, state.quiz[chapter] ?? 0);
   save({ ...state, quiz: { ...state.quiz, [chapter]: best } });

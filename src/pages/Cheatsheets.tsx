@@ -3,6 +3,7 @@ import { CIDR, COMMANDS, HTTP_CODES, OSI, PORTS, SPECIAL_IPS, TCP_STATES, WHICH 
 import { DEADLOCK, LATENCY, OS_COMMANDS, PERMS, PROC_STATES, SCHEDULERS, SIGNALS, SYNC } from '../data/osCheats';
 import { CLI, K8S_OBJECTS, KUBECTL, OBS_TOOLS, PIPELINE_MAP, PROMQL, SCALE_TOOLS, STRATEGIES, TOOLS, TROUBLE } from '../data/devopsCheats';
 import { CONSTRAINTS, DS_OPS, PATTERN_MAP, SORTS, SQL_DIALECTS, SQL_INDEX_TIPS, SQL_INTERVIEW, SQL_ISOLATION, SQL_JOINS, SQL_ORDER, SQL_WINDOWS, STL } from '../data/sqlDsaCheats';
+import { SD_CACHING, SD_CAP, SD_LATENCY, SD_NINES, SD_PATTERNS, SD_STORAGE } from '../data/sdCheats';
 import { Inline } from '../engine/Rich';
 import { subjectById, subjects } from '../content';
 
@@ -39,6 +40,7 @@ export function Cheatsheets() {
   const isDv = subject.id === 'devops';
   const isSql = subject.id === 'sql';
   const isDsa = subject.id === 'dsa';
+  const isSd = subject.id === 'sysdesign';
   return (
     <div className="page">
       <div className="page-head">
@@ -47,7 +49,9 @@ export function Cheatsheets() {
         </div>
         <h1>Cheatsheets</h1>
         <p>
-          {isSql
+          {isSd
+            ? 'Latency numbers, the nines of availability, which database to pick, caching strategies and the problem → technique map for design interviews.'
+            : isSql
             ? 'Execution order, joins, window functions, isolation levels, index rules, dialect differences and the classic interview queries, all on the company database.'
             : isDsa
             ? 'Complexities of every data structure and sort, constraints → target complexity, the pattern map (clue → pattern → problems) and Python ↔ C++ equivalents.'
@@ -59,7 +63,16 @@ export function Cheatsheets() {
           Hover abbreviations for their meaning.
         </p>
       </div>
-      {isSql ? (
+      {isSd ? (
+        <div className="sheet-grid">
+          <Sheet title="Latency numbers to know" head={['Operation', 'Time', 'Note']} rows={SD_LATENCY} />
+          <Sheet title="Availability: the nines" head={['Target', 'Down / year', 'Down / month', 'Typical for']} rows={SD_NINES} />
+          <Sheet title="Which store for which job?" head={['Type', 'Good for', 'Watch out']} rows={SD_STORAGE} wide />
+          <Sheet title="Caching strategies" head={['Strategy', 'How', 'Trade-off']} rows={SD_CACHING} wide />
+          <Sheet title="Problem → technique" head={['If you see…', 'Reach for']} rows={SD_PATTERNS} />
+          <Sheet title="CAP in one table" head={['Choice', 'Behaviour', 'Examples']} rows={SD_CAP} />
+        </div>
+      ) : isSql ? (
         <div className="sheet-grid">
           <Sheet title="The order SQL runs your query" head={['#', 'Clause', 'What happens']} rows={SQL_ORDER} />
           <Sheet title="Joins" head={['Join', 'Returns', 'Company DB example']} rows={SQL_JOINS} />

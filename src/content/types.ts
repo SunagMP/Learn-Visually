@@ -28,7 +28,9 @@ export type NodeKind =
   | 'git' | 'pipeline' | 'image' | 'registry' | 'k8s' | 'pod' | 'helm' | 'vault'
   | 'monitor' | 'test' | 'code' | 'browser' | 'gateway'
   // sql / dsa kinds
-  | 'table' | 'index' | 'query' | 'idea';
+  | 'table' | 'index' | 'query' | 'idea'
+  // system-design kinds
+  | 'cache';
 
 export interface TopoNode {
   id: string;
@@ -272,4 +274,65 @@ export interface Chapter {
   quiz: MCQ[];
   /** extra abbreviations introduced in this chapter (merged into the global glossary) */
   terms?: Record<string, GlossEntry>;
+}
+
+/* ───────────────────────── Interview scenarios ───────────────────────── */
+
+export type ScenarioKind = 'conceptual' | 'scenario' | 'design' | 'debug' | 'coding';
+
+/**
+ * A practical, interview-style situation tied to a chapter. Shown on the subject's Interview page
+ * and under "Scenarios" in the Developer corner of that chapter's lessons.
+ * Text fields support the same tiny markup as lessons (**bold**, `code`, "- " bullets, blank line = paragraph).
+ */
+export interface Scenario {
+  /** unique across the whole app, e.g. "iv-sd-url-shortener" */
+  id: string;
+  /** id of the Chapter this belongs to (e.g. "sd-foundations") */
+  chapter: string;
+  /** optional: id of the most related lesson */
+  lesson?: string;
+  title: string;
+  kind: ScenarioKind;
+  difficulty: Level;
+  /** suggested time to answer out loud */
+  minutes: number;
+  /** the interviewer's question / the situation, 2–6 sentences, concrete numbers where useful */
+  prompt: string;
+  /** questions a strong candidate asks first / requirements to pin down (3–5) */
+  clarify?: string[];
+  /** progressive hints, gentlest first (2–3) */
+  hints: string[];
+  /** the expected approach as ordered steps (4–7), each one short sentence or two */
+  approach: string[];
+  /** trade-offs to discuss, each "Option — benefit, but cost" (2–4) */
+  tradeoffs?: string[];
+  /** a model answer as the candidate would say it, 120–250 words */
+  answer: string;
+  /** what the interviewer is likely to ask next (2–3) */
+  followUps?: string[];
+  /** red flags / common mistakes (2–3) */
+  mistakes?: string[];
+}
+
+/* ───────────────────────── SQL practice ladders ───────────────────────── */
+
+/** A runnable practice question on the company database, shown under the SQL lessons of its chapter. */
+export interface SqlLadderItem {
+  /** unique, e.g. "sq-lad-basics-1" */
+  id: string;
+  /** SQL chapter id this belongs to */
+  chapter: string;
+  level: 'Easy' | 'Medium' | 'Hard';
+  /** the real-world task in one or two sentences, e.g. "HR wants a list of…" */
+  task: string;
+  /** exactly what result we are going to find (columns and rows), one sentence */
+  question: string;
+  /** tables the solution reads or changes */
+  tables: string[];
+  hint: string;
+  /** the solution, runnable PostgreSQL on the company database */
+  sql: string;
+  /** why this solution works, 1–3 sentences, markup allowed */
+  explain: string;
 }

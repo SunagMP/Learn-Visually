@@ -1,10 +1,10 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { sp, type Subject } from '../content';
 
-/** Thumb-friendly tab bar, shown on phones only (CSS) outside lessons. */
+/** Thumb-friendly tab bar, fixed to the bottom of every page on phones (CSS shows it < 760px). */
 export function BottomNav({ subject, onMenu }: { subject: Subject; onMenu: () => void }) {
   const loc = useLocation();
-  if (/\/lesson\//.test(loc.pathname)) return null; // lessons have their own pinned Back/Next
+  const atHome = loc.pathname === '/' || loc.pathname === '';
   const cls = ({ isActive }: { isActive: boolean }) => 'bn-item' + (isActive ? ' on' : '');
   return (
     <nav className="bottom-nav" aria-label="Quick navigation">
@@ -14,15 +14,21 @@ export function BottomNav({ subject, onMenu }: { subject: Subject; onMenu: () =>
       <NavLink to={sp(subject.id, 'practice')} className={cls}>
         <span aria-hidden>◎</span>Practice
       </NavLink>
+      <NavLink to={sp(subject.id, 'interview')} className={cls}>
+        <span aria-hidden>❓</span>Interview
+      </NavLink>
       <NavLink to={sp(subject.id, 'cheatsheets')} className={cls}>
         <span aria-hidden>▤</span>Cheats
       </NavLink>
-      <NavLink to="/glossary" className={cls}>
-        <span aria-hidden>Aa</span>Glossary
-      </NavLink>
-      <button className="bn-item" onClick={onMenu}>
-        <span aria-hidden>☰</span>Lessons
-      </button>
+      {atHome ? (
+        <NavLink to="/" end className={cls}>
+          <span aria-hidden>▦</span>Subjects
+        </NavLink>
+      ) : (
+        <button className="bn-item" onClick={onMenu} aria-label="Open lessons menu">
+          <span aria-hidden>☰</span>Lessons
+        </button>
+      )}
     </nav>
   );
 }

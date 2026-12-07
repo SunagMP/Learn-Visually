@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Packet, TopologyVisual, TopoScene, Tone, MiniTable } from '../content/types';
 import { NodeIcon } from './icons';
 import { Inline } from '../engine/Rich';
 import { useClock } from '../engine/clock';
+import { useCanvasLabels } from './CanvasFrame';
 
 export const toneColor = (t: Tone = 'req') => `var(--${t})`;
 export const toneSoft = (t: Tone = 'req') => `var(--${t}-soft)`;
@@ -50,7 +51,9 @@ function PacketAnim({ p, pts, cycle }: { p: Packet; pts: { x: number; y: number 
   );
 }
 
-function Table({ t }: { t: MiniTable }) {
+function Table({ t, collapsed }: { t: MiniTable; collapsed: boolean }) {
+  const [override, setOverride] = useState<boolean | null>(null);
+  const open = override ?? !collapsed;
   const c = t.corner ?? 'tr';
   const style: any = {
     top: c[0] === 't' ? 10 : undefined,
@@ -59,9 +62,12 @@ function Table({ t }: { t: MiniTable }) {
     right: c[1] === 'r' ? 10 : undefined,
   };
   return (
-    <motion.div className="mtable" style={style} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="mt-title">{t.title}</div>
-      <table>
+    <motion.div className={'mtable' + (open ? '' : ' folded')} style={style} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
+      <button className="mt-title" onClick={() => setOverride(!open)} aria-expanded={open} title={open ? 'Collapse this table' : 'Expand this table'}>
+        <span>{t.title}</span>
+        <span aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <table>
         <thead>
           <tr>
             {t.cols.map((h) => (
@@ -78,13 +84,23 @@ function Table({ t }: { t: MiniTable }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
     </motion.div>
   );
 }
 
 export function Topology({ visual, scene = {}, replayKey }: { visual: TopologyVisual; scene?: TopoScene; replayKey: number }) {
   const [info, setInfo] = useState<string | null>(null);
+  const { collapsed, epoch } = useCanvasLabels();
+  const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
+  useEffect(() => setOpenNotes(new Set()), [epoch]);
+  const toggleNote = (k: string) =>
+    setOpenNotes((o) => {
+      const n = new Set(o);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   const byId = useMemo(() => Object.fromEntries(visual.nodes.map((n) => [n.id, n])), [visual]);
   const hidden = new Set(scene.hide ?? []);
   const active = new Set(scene.active ?? []);
@@ -196,8 +212,28 @@ export function Topology({ visual, scene = {}, replayKey }: { visual: TopologyVi
           }
           x = Math.max(4, Math.min(W - fw - 4, x));
           y = Math.max(2, Math.min(H - fh - 2, y));
+          const nk = i + ':' + note.text;
+          if (collapsed && !openNotes.has(nk)) {
+            // folded: a small badge sitting where the card would attach, so the diagram stays visible
+            const bx = pos === 'left' ? n.x - TILE_W / 2 - 30 : pos === 'right' ? n.x + TILE_W / 2 + 6 : n.x - 12;
+            const by = pos === 'top' ? n.y - TILE_H / 2 - 30 : pos === 'bottom' ? n.y + TILE_H / 2 + (n.sub ? 36 : 22) : n.y - 12;
+            const t = note.tone ?? 'req';
+            return (
+              <foreignObject key={'n' + nk} x={bx} y={by} width={24} height={24} style={{ overflow: 'visible' }}>
+                <button
+                  className="note-badge"
+                  style={{ borderColor: toneColor(t), background: toneSoft(t), color: toneColor(t) }}
+                  onClick={() => toggleNote(nk)}
+                  aria-label={`Show note: ${note.text.split(String.fromCharCode(10)).join(' ')}`}
+                  title="Show note"
+                >
+                  i
+                </button>
+              </foreignObject>
+            );
+          }
           return (
-            <foreignObject key={'n' + i + note.text} x={x} y={y} width={fw} height={fh} style={{ overflow: 'visible' }}>
+            <foreignObject key={'n' + nk} x={x} y={y} width={fw} height={fh} style={{ overflow: 'visible' }}>
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -205,7 +241,9 @@ export function Topology({ visual, scene = {}, replayKey }: { visual: TopologyVi
                 style={{ display: 'flex', justifyContent: justify, alignItems: align, width: fw, height: fh }}
               >
                 <div
-                  className="note-box"
+                  className={'note-box' + (collapsed ? ' closable' : '')}
+                  onClick={collapsed ? () => toggleNote(nk) : undefined}
+                  title={collapsed ? 'Click to fold this note' : undefined}
                   style={note.tone ? { borderColor: toneColor(note.tone), background: toneSoft(note.tone), color: toneColor(note.tone) } : undefined}
                 >
                   {note.text}
@@ -216,10 +254,10 @@ export function Topology({ visual, scene = {}, replayKey }: { visual: TopologyVi
         })}
       </svg>
       {(scene.tables ?? []).map((t, i) => (
-        <Table key={i + t.title} t={t} />
+        <Table key={epoch + ':' + i + t.title} t={t} collapsed={collapsed} />
       ))}
       {info && (
-        <div className="node-info">
+        <div className="node-info" onClick={() => setInfo(null)} title="Tap to dismiss">
           <Inline text={info} />
         </div>
       )}

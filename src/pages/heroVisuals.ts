@@ -130,6 +130,37 @@ export const heroVisuals: Record<SubjectId, { visual: TopologyVisual; scene: Top
       ],
     },
   },
+  sysdesign: {
+    visual: {
+      type: 'topology',
+      nodes: [
+        { id: 'u', kind: 'phone', x: 80, y: 220, label: 'Users' },
+        { id: 'cdn', kind: 'cdn', x: 220, y: 100, label: 'CDN' },
+        { id: 'lb', kind: 'lb', x: 250, y: 300, label: 'Load bal.' },
+        { id: 'app', kind: 'server', x: 420, y: 300, label: 'App servers' },
+        { id: 'c', kind: 'cache', x: 420, y: 130, label: 'Cache' },
+        { id: 'db', kind: 'db', x: 610, y: 300, label: 'Database' },
+        { id: 'q', kind: 'queue', x: 620, y: 130, label: 'Queue' },
+      ],
+      links: [
+        { from: 'u', to: 'cdn' },
+        { from: 'u', to: 'lb' },
+        { from: 'lb', to: 'app' },
+        { from: 'app', to: 'c' },
+        { from: 'app', to: 'db' },
+        { from: 'app', to: 'q', dashed: true },
+      ],
+    },
+    scene: {
+      active: ['app'],
+      packets: [
+        { path: ['u', 'lb', 'app'], label: 'GET /feed', tone: 'req' },
+        { path: ['app', 'c', 'app'], label: 'cache hit', tone: 'ok', delay: 2.4 },
+        { path: ['app', 'db'], label: 'miss → read', tone: 'data', delay: 4.4 },
+        { path: ['app', 'lb', 'u'], label: '200 OK', tone: 'res', delay: 6.4 },
+      ],
+    },
+  },
   dsa: {
     visual: {
       type: 'topology',

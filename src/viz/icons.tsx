@@ -401,6 +401,12 @@ export function NodeIcon({ kind }: { kind: NodeKind }) {
           <path d="M-4 12 h8 M-2 15 h4 M0 -4 v6 M-3 -1 l3 3 l3 -3" />
         </g>
       );
+    case 'cache':
+      return (
+        <g className="node-ico">
+          <path d="M3 -13 L-8 2 h8 l-3 11 L10 -4 h-8 z" />
+        </g>
+      );
     default:
       return <circle className="node-ico" r={11} />;
   }

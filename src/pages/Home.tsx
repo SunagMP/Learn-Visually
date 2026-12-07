@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { lessonById, lessonsOf, sp, subjectById, subjects } from '../content';
-import { useProgress, resetProgress } from '../engine/storage';
+import { useProgress, resetProgress, markChapter } from '../engine/storage';
 import { Topology } from '../viz/Topology';
 import { ClockProvider } from '../engine/clock';
 import { heroVisuals } from './heroVisuals';
@@ -124,6 +124,12 @@ export function Home() {
                   </li>
                 ))}
               </ol>
+              <button
+                className={'btn chap-finish-btn' + (d === c.lessons.length && d > 0 ? ' on' : '')}
+                onClick={() => markChapter(c.lessons.map((l) => l.id), d !== c.lessons.length)}
+              >
+                {d === c.lessons.length && d > 0 ? '✓ Finished · undo' : '✓ Mark chapter as finished'}
+              </button>
               {c.quizCount > 0 && (
                 <Link to={sp(subject.id, `quiz/${c.id}`)} style={{ fontSize: 13, fontWeight: 600, color: 'var(--ctrl)' }}>
                   ✎ Take the {c.quizCount}-question quiz
